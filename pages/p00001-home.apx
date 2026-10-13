@@ -261,6 +261,10 @@ page 1 (
             sequence: 15
             slot: body
         }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
     )
 
     region top-products (

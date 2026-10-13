@@ -68,7 +68,7 @@ page 5 (
             slot: body
         }
         appearance {
-            template: @/standard
+            template: @/blank-with-attributes
             templateOptions: [
                 #DEFAULT#
                 t-Region--scrollBody
