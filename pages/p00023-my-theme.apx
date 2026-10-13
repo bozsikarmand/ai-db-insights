@@ -11,6 +11,28 @@ page 23 (
         templateOptions: #DEFAULT#
     }
 
+    process load-theme (
+        name: Load current theme style
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                begin
+                  :P23THEME := to_char(apex_theme.get_user_style(42));
+                exception
+                  when others then null;
+                end;
+                ```
+        }
+        execution {
+            sequence: 10
+            point: beforeHeader
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000000077
+        }
+    )
+
     region back-buttons (
         name: Back
         type: staticContent
@@ -62,11 +84,17 @@ page 23 (
     pageItem P23THEME (
         type: selectList
         label {
-            label: Preferred style
+            label: Theme style (from the app Universal Theme)
         }
         lov {
-            type: staticValues
-            staticValues: STATIC2:Vita;Vita,Vapor;Vapor,Dark;Dark
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select name as d, theme_style_id as r
+                  from apex_application_theme_styles
+                 where application_id = :APP_ID
+                 order by name
+                ```
             displayExtraValues: true
             displayNullValue: true
         }
@@ -147,14 +175,21 @@ page 23 (
                 plsqlCode:
                     ```plsql
                     declare
-                      l_id number;
+                      l_id   number;
+                      l_name varchar2(200);
                     begin
+                      apex_theme.set_user_style(
+                        p_theme_number => 42,
+                        p_id           => to_number(:P23THEME) );
+                      select name into l_name
+                        from apex_application_theme_styles
+                       where theme_style_id = to_number(:P23THEME);
                       l_id := lib_theme_pkg.manage_user_theme(
                         p_user_id  => to_number(v('G_USER_ID')),
                         p_theme_id => 42,
-                        p_style    => :P23THEME,
+                        p_style    => l_name,
                         p_app_id   => :APP_ID );
-                      :P23THEME_MSG := 'Preference stored by lib_theme_pkg (id=' || l_id || ').';
+                      :P23THEME_MSG := 'Style "' || l_name || '" applied via apex_theme and stored by lib_theme_pkg (id=' || l_id || '). Reload the page to see it everywhere.';
                     exception
                       when others then
                         :P23THEME_MSG := 'ERROR: ' || substr(sqlerrm, 1, 200);
