@@ -1,0 +1,217 @@
+page 6 (
+    name: Projects
+    alias: PROJECTS
+    title: Projects
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+
+    region projects (
+        name: Projects
+        type: interactiveReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select p.id,
+                       p.name,
+                       p.description,
+                       p.project_lead,
+                       p.budget,
+                       p.completed_date,
+                       ( select s.description
+                           from eba_project_status s
+                          where s.id = p.status_id ) status_name
+                  from eba_projects p
+                 order by p.name
+                ```
+        }
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/interactive-report
+            templateOptions: #DEFAULT#
+        }
+        pagination {
+            type: rowRangesXToY
+        }
+        actionsMenu {
+            subscription: false
+        }
+
+        column ID (
+            type: hidden
+            heading {
+                heading: ID
+            }
+            layout {
+                sequence: 10
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        column NAME (
+            type: plainText
+            heading {
+                heading: Project
+            }
+            layout {
+                sequence: 20
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column DESCRIPTION (
+            type: plainText
+            heading {
+                heading: Description
+            }
+            layout {
+                sequence: 30
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column PROJECT_LEAD (
+            type: plainText
+            heading {
+                heading: Lead
+            }
+            layout {
+                sequence: 40
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column STATUS_NAME (
+            type: plainText
+            heading {
+                heading: Status
+            }
+            layout {
+                sequence: 50
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column BUDGET (
+            type: plainText
+            heading {
+                heading: Budget
+            }
+            layout {
+                sequence: 60
+                columnAlignment: end
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        column COMPLETED_DATE (
+            type: plainText
+            heading {
+                heading: Completed
+            }
+            layout {
+                sequence: 70
+            }
+            source {
+                dataType: date
+            }
+        )
+
+    )
+
+    region task-progress (
+        name: Open vs Completed Tasks per Project
+        type: chart
+        layout {
+            sequence: 20
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--scrollBody
+            ]
+        }
+        chart {
+            type: bar
+        }
+        legend {
+            show: true
+        }
+        axis x (
+            name: x
+            showAxis: true
+        )
+        axis y (
+            name: y
+            showAxis: true
+        )
+        series open-tasks (
+            name: Open Tasks
+            execution {
+                sequence: 10
+            }
+            source {
+                type: sqlQuery
+                sqlQuery:
+                    ```sql
+                    select p.name project_label,
+                           count(*) tasks_value
+                      from eba_project_tasks t
+                      join eba_projects p on p.id = t.project_id
+                     where t.is_complete_yn = 'N'
+                     group by p.name
+                     order by 2 desc
+                    ```
+            }
+            columnMapping {
+                label: PROJECT_LABEL
+                value: TASKS_VALUE
+            }
+        )
+        series completed-tasks (
+            name: Completed Tasks
+            execution {
+                sequence: 20
+            }
+            source {
+                type: sqlQuery
+                sqlQuery:
+                    ```sql
+                    select p.name project_label,
+                           count(*) tasks_value
+                      from eba_project_tasks t
+                      join eba_projects p on p.id = t.project_id
+                     where t.is_complete_yn = 'Y'
+                     group by p.name
+                     order by 2 desc
+                    ```
+            }
+            columnMapping {
+                label: PROJECT_LABEL
+                value: TASKS_VALUE
+            }
+        )
+    )
+
+)

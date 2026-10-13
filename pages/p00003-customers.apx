@@ -1,0 +1,131 @@
+page 3 (
+    name: Customers
+    alias: CUSTOMERS
+    title: Customer 360
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+
+    region customers (
+        name: Customers
+        type: interactiveReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select c.customer_id,
+                       c.full_name,
+                       c.email_address,
+                       ( select count(*)
+                           from orders o
+                          where o.customer_id = c.customer_id ) order_count,
+                       ( select sum(oi.unit_price * oi.quantity)
+                           from order_items oi
+                          where oi.order_id in ( select o.order_id
+                                                    from orders o
+                                                   where o.customer_id = c.customer_id ) ) total_spent
+                  from customers c
+                 order by c.full_name
+                ```
+        }
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/interactive-report
+            templateOptions: #DEFAULT#
+        }
+        link {
+            linkColumn: customTarget
+            target: {
+                page: 4
+                items: {
+                    P4_CUSTOMER_ID: \#CUSTOMER_ID#\
+                }
+                action: resetPagination
+            }
+            linkIcon: <span aria-label="Orders"><span class="fa fa-list-alt" aria-hidden="true" title="Orders"></span></span>
+        }
+        pagination {
+            type: rowRangesXToY
+        }
+        messages {
+            whenNoDataFound: No customers found.
+        }
+        actionsMenu {
+            subscription: false
+        }
+
+        column CUSTOMER_ID (
+            type: hidden
+            heading {
+                heading: Customer ID
+            }
+            layout {
+                sequence: 10
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        column FULL_NAME (
+            type: plainText
+            heading {
+                heading: Name
+            }
+            layout {
+                sequence: 20
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column EMAIL_ADDRESS (
+            type: plainText
+            heading {
+                heading: Email
+            }
+            layout {
+                sequence: 30
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column ORDER_COUNT (
+            type: plainText
+            heading {
+                heading: Orders
+            }
+            layout {
+                sequence: 40
+                columnAlignment: end
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        column TOTAL_SPENT (
+            type: plainText
+            heading {
+                heading: Total Spent
+            }
+            layout {
+                sequence: 50
+                columnAlignment: end
+            }
+            source {
+                dataType: number
+            }
+        )
+
+    )
+
+)

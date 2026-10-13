@@ -1,0 +1,214 @@
+list navigation-menu (
+    name: Navigation Menu
+
+    entry home (
+        label: Home
+        icon {
+            imageIconCssClasses: fa-home
+        }
+        layout {
+            sequence: 10
+        }
+        link {
+            target: {
+                page: 1
+            }
+        }
+    )
+
+    entry explore (
+        label: Explore Orders
+        icon {
+            imageIconCssClasses: fa-search
+        }
+        layout {
+            sequence: 20
+        }
+        link {
+            target: {
+                page: 2
+            }
+        }
+    )
+
+    entry customers (
+        label: Customer 360
+        icon {
+            imageIconCssClasses: fa-users
+        }
+        layout {
+            sequence: 30
+        }
+        link {
+            target: {
+                page: 3
+            }
+        }
+    )
+
+    entry ask (
+        label: Ask the Data
+        icon {
+            imageIconCssClasses: fa-comment-o
+        }
+        layout {
+            sequence: 40
+        }
+        link {
+            target: {
+                page: 5
+            }
+        }
+    )
+
+    entry projects (
+        label: Projects
+        icon {
+            imageIconCssClasses: fa-briefcase
+        }
+        layout {
+            sequence: 50
+        }
+        link {
+            target: {
+                page: 6
+            }
+        }
+    )
+
+    entry history (
+        label: Question History
+        icon {
+            imageIconCssClasses: fa-history
+        }
+        layout {
+            sequence: 60
+        }
+        link {
+            target: {
+                page: 7
+            }
+        }
+    )
+
+    entry calendar (
+        label: Calendar
+        icon {
+            imageIconCssClasses: fa-calendar
+        }
+        layout {
+            sequence: 70
+        }
+        link {
+            target: {
+                page: 8
+            }
+        }
+    )
+
+    entry smart-filters (
+        label: Smart Filters
+        icon {
+            imageIconCssClasses: fa-filter
+        }
+        layout {
+            sequence: 80
+        }
+        link {
+            target: {
+                page: 9
+            }
+        }
+    )
+
+    entry security-lab (
+        label: Security Lab
+        icon {
+            imageIconCssClasses: fa-lock
+        }
+        layout {
+            sequence: 90
+        }
+        link {
+            target: {
+                page: 10
+            }
+        }
+    )
+
+    entry event-log (
+        label: Event Log
+        icon {
+            imageIconCssClasses: fa-list
+        }
+        layout {
+            sequence: 100
+        }
+        link {
+            target: {
+                page: 11
+            }
+        }
+    )
+
+    entry my-profile (
+        label: My Profile
+        icon {
+            imageIconCssClasses: fa-user
+        }
+        layout {
+            sequence: 110
+        }
+        link {
+            target: {
+                page: 12
+            }
+        }
+    )
+
+    entry access-control (
+        label: Access Control
+        icon {
+            imageIconCssClasses: fa-shield
+        }
+        layout {
+            sequence: 120
+        }
+        link {
+            target: {
+                page: 13
+            }
+        }
+    )
+
+    entry outbound-mail (
+        label: Outbound Mail
+        icon {
+            imageIconCssClasses: fa-envelope
+        }
+        layout {
+            sequence: 130
+        }
+        link {
+            target: {
+                page: 14
+            }
+        }
+    )
+
+    entry audit-explorer (
+        label: Audit Explorer
+        icon {
+            imageIconCssClasses: fa-binoculars
+        }
+        layout {
+            sequence: 140
+        }
+        link {
+            target: {
+                page: 15
+            }
+        }
+    )
+
+)

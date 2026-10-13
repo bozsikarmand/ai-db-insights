@@ -1,0 +1,369 @@
+supportingObject (
+    installScript ai-query-util-spec (
+        execution {
+            sequence: 10
+        }
+        script {
+            type: packageSpec
+            content: ```
+create or replace package ai_query_util as
+  -- Runs a validated read-only SELECT and renders the first 50 rows as an
+  -- HTML table. Used by the Ask the Data page (page 5).
+  -- p_row_count receives the number of fetched rows; p_sample receives a
+  -- compact text sample of the first rows (for the natural-language answer).
+  function run_to_html(
+    p_sql       in varchar2,
+    p_row_count out integer,
+    p_sample    out varchar2 ) return varchar2;
+end ai_query_util;
+/
+```
+        }
+    )
+    installScript ai-query-util-body (
+        execution {
+            sequence: 20
+        }
+        script {
+            type: packageBody
+            content: ```
+create or replace package body ai_query_util as
+
+  function run_to_html(
+    p_sql       in varchar2,
+    p_row_count out integer,
+    p_sample    out varchar2 ) return varchar2 is
+    l_cur     integer;
+    l_cols    dbms_sql.desc_tab2;
+    l_ncols   integer;
+    l_rc      integer;
+    l_fetched integer := 0;
+    l_html    varchar2(32000) := '';
+    l_sample  varchar2(2000) := '';
+    l_vc      varchar2(4000);
+    l_num     number;
+    l_d       date;
+    l_ts      timestamp;
+  begin
+    l_cur := dbms_sql.open_cursor;
+    dbms_sql.parse(l_cur, p_sql, dbms_sql.native);
+    dbms_sql.describe_columns2(l_cur, l_ncols, l_cols);
+
+    l_html := '<table class="a-Report-report"><thead><tr>';
+    for i in 1 .. l_ncols loop
+      l_html := l_html || '<th>' || apex_escape.html(l_cols(i).col_name) || '</th>';
+      case l_cols(i).col_type
+        when 2   then dbms_sql.define_column(l_cur, i, l_num);
+        when 12  then dbms_sql.define_column(l_cur, i, l_d);
+        when 180 then dbms_sql.define_column(l_cur, i, l_ts);
+        else dbms_sql.define_column(l_cur, i, l_vc, 4000);
+      end case;
+    end loop;
+    l_html := l_html || '</tr></thead><tbody>';
+
+    l_rc := dbms_sql.execute(l_cur);
+    while dbms_sql.fetch_rows(l_cur) > 0 and l_fetched < 50 loop
+      l_fetched := l_fetched + 1;
+      l_html := l_html || '<tr>';
+      if l_fetched <= 5 then
+        l_sample := l_sample || ' row' || l_fetched || ': ';
+      end if;
+      for i in 1 .. l_ncols loop
+        l_vc := null;
+        case l_cols(i).col_type
+          when 2 then
+            dbms_sql.column_value(l_cur, i, l_num);
+            l_vc := to_char(l_num);
+          when 12 then
+            dbms_sql.column_value(l_cur, i, l_d);
+            l_vc := to_char(l_d, 'YYYY-MM-DD');
+          when 180 then
+            dbms_sql.column_value(l_cur, i, l_ts);
+            l_vc := to_char(l_ts, 'YYYY-MM-DD HH24:MI');
+          else
+            dbms_sql.column_value(l_cur, i, l_vc);
+        end case;
+        l_html := l_html || '<td>' || apex_escape.html(l_vc) || '</td>';
+        if l_fetched <= 5 then
+          l_sample := l_sample || substr(l_vc, 1, 40) || ' | ';
+        end if;
+      end loop;
+      l_html := l_html || '</tr>';
+      if l_fetched <= 5 then
+        l_sample := rtrim(l_sample, ' | ') || ';';
+      end if;
+    end loop;
+    dbms_sql.close_cursor(l_cur);
+    p_row_count := l_fetched;
+    p_sample := substr(l_sample, 1, 1900);
+    return l_html || '</tbody></table>';
+  exception
+    when others then
+      if dbms_sql.is_open(l_cur) then
+        dbms_sql.close_cursor(l_cur);
+      end if;
+      raise;
+  end run_to_html;
+
+end ai_query_util;
+/
+```
+        }
+    )
+    installScript query-log-table (
+        execution {
+            sequence: 30
+        }
+        script {
+            content: ```
+declare
+  l_cols  integer;
+  l_dtype varchar2(30);
+begin
+  select count(*) into l_cols
+    from user_tab_columns
+   where table_name = 'QUERY_LOG' and column_name = 'ID';
+
+  if l_cols = 0 then
+    execute immediate q'[create table query_log (
+      id            number generated always as identity primary key,
+      asked_on      timestamp default systimestamp,
+      asked_by      varchar2(100),
+      question      varchar2(500),
+      sql_text      varchar2(4000),
+      result_source varchar2(100),
+      row_count     number
+    )]';
+  else
+    -- add asked_by if missing
+    select count(*) into l_cols
+      from user_tab_columns
+     where table_name = 'QUERY_LOG' and column_name = 'ASKED_BY';
+    if l_cols = 0 then
+      execute immediate 'alter table query_log add (asked_by varchar2(100))';
+    end if;
+
+    -- convert asked_on DATE to TIMESTAMP if needed
+    select data_type into l_dtype
+      from user_tab_columns
+     where table_name = 'QUERY_LOG' and column_name = 'ASKED_ON';
+    if l_dtype = 'DATE' then
+      execute immediate 'alter table query_log add (asked_on_ts timestamp default systimestamp)';
+      execute immediate 'update query_log set asked_on_ts = asked_on';
+      execute immediate 'alter table query_log drop column asked_on';
+      execute immediate 'alter table query_log rename column asked_on_ts to asked_on';
+    end if;
+  end if;
+exception
+  when others then null;
+end;
+/
+```
+        }
+    )
+    installScript demo-user (
+        execution {
+            sequence: 40
+        }
+        script {
+            content: ```
+begin
+  insert into lib_users (email_address, password, first_name, last_name)
+  select 'demo@ai-db-insights.dev',
+         lib_crypto_pkg.hash('CHANGE_ME_BEFORE_INSTALL'),
+         'Demo', 'User'
+    from dual
+   where not exists (select 1 from lib_users
+                      where email_address = 'demo@ai-db-insights.dev');
+  commit;
+end;
+/
+```
+        }
+    )
+    installScript lib-demo-data (
+        execution {
+            sequence: 45
+        }
+        script {
+            content: ```
+-- RBAC seed: permissions, roles, mappings, demo users, tenant, settings,
+-- email template. Idempotent: every block guards on existence.
+declare
+  l_tenant number;
+  l_admin  number;
+  l_viewer number;
+  l_analyst number;
+  l_perm_admin number;
+  l_perm_ask number;
+  l_perm_lab number;
+  l_demo number;
+  l_viewer_user number;
+  l_tpl number;
+  procedure ins_perm(p_name varchar2, p_label varchar2) is
+  begin
+    insert into lib_permissions (name, display_name, module, guard_name)
+    select p_name, p_label, 'ai-db-insights', p_name from dual
+     where not exists (select 1 from lib_permissions where name = p_name)
+    returning id into l_perm_admin;
+  exception when others then
+    select id into l_perm_admin from lib_permissions where name = p_name;
+  end;
+begin
+  -- tenant
+  select id into l_tenant from lib_tenants where slug = 'demo-corp';
+exception when no_data_found then
+  begin
+    l_tenant := lib_tenant_pkg.create_tenant('Demo Corp', 'demo-corp');
+  exception when others then
+    insert into lib_tenants (name, slug, is_active)
+    values ('Demo Corp', 'demo-corp', 1)
+    returning id into l_tenant;
+  end;
+  commit;
+end;
+/
+declare
+  l_tenant number;
+begin
+  select id into l_tenant from lib_tenants where slug = 'demo-corp';
+  lib_settings_pkg.set_setting(l_tenant, 'dashboard.subtitle',
+    'Sales analytics on the CENTRAL sample datasets - powered by the LIB package library');
+  lib_settings_pkg.set_setting(l_tenant, 'reports.recipient', 'demo@ai-db-insights.dev');
+end;
+/
+declare
+  l_admin number; l_analyst number; l_viewer number;
+  procedure ins_role(p_name varchar2, p_label varchar2, p_id out number) is
+  begin
+    select id into p_id from lib_roles where name = p_name;
+  exception when no_data_found then
+    insert into lib_roles (name, display_name, guard_name)
+    values (p_name, p_label, p_name) returning id into p_id;
+  end;
+begin
+  ins_role('admin',  'Administrator', l_admin);
+  ins_role('analyst','Analyst',       l_analyst);
+  ins_role('viewer', 'Viewer',        l_viewer);
+end;
+/
+declare
+  l_admin number; l_analyst number; l_viewer number;
+  l_perm  number;
+  procedure map(p_role varchar2, p_perm varchar2) is
+  begin
+    insert into lib_role_permissions (role_id, permission_id)
+    select r.id, p.id from lib_roles r, lib_permissions p
+     where r.name = p_role and p.name = p_perm
+       and not exists (select 1 from lib_role_permissions rp
+                        where rp.role_id = r.id and rp.permission_id = p.id);
+  end;
+begin
+  select id into l_admin from lib_roles where name = 'admin';
+  insert into lib_permissions (name, display_name, module, guard_name)
+    select 'admin.access', 'Access administration', 'admin', 'admin.access' from dual
+     where not exists (select 1 from lib_permissions where name = 'admin.access');
+  insert into lib_permissions (name, display_name, module, guard_name)
+    select 'ask.use', 'Ask the Data', 'app', 'ask.use' from dual
+     where not exists (select 1 from lib_permissions where name = 'ask.use');
+  insert into lib_permissions (name, display_name, module, guard_name)
+    select 'lab.use', 'Security Lab', 'app', 'lab.use' from dual
+     where not exists (select 1 from lib_permissions where name = 'lab.use');
+  map('admin', 'admin.access'); map('admin', 'ask.use'); map('admin', 'lab.use');
+  map('analyst', 'ask.use'); map('analyst', 'lab.use');
+  map('viewer', 'ask.use');
+end;
+/
+declare
+  l_viewer number; l_demo number;
+begin
+  select id into l_demo from lib_users where email_address = 'demo@ai-db-insights.dev';
+  insert into lib_user_roles (user_id, role_id)
+    select l_demo, id from lib_roles where name = 'admin'
+     and not exists (select 1 from lib_user_roles where user_id = l_demo);
+  -- second demo user: viewer (sees no Admin menu)
+  select id into l_viewer from lib_users where email_address = 'viewer@ai-db-insights.dev';
+exception when no_data_found then
+  insert into lib_users (email_address, password, first_name, last_name)
+  values ('viewer@ai-db-insights.dev', lib_crypto_pkg.hash('CHANGE_ME_BEFORE_INSTALL'),
+          'View', 'Only') returning id into l_viewer;
+end;
+/
+declare
+  l_viewer number;
+begin
+  select id into l_viewer from lib_users where email_address = 'viewer@ai-db-insights.dev';
+  insert into lib_user_roles (user_id, role_id)
+    select l_viewer, id from lib_roles where name = 'viewer'
+     and not exists (select 1 from lib_user_roles ur
+                      where ur.user_id = l_viewer and ur.role_id = lib_roles.id);
+end;
+/
+declare
+  l_tpl number;
+begin
+  select id into l_tpl from lib_email_templates where name = 'sales-report';
+exception when no_data_found then
+  insert into lib_email_templates
+    (tenant_id, module, name, subject, body, variables, status, is_system, system_key, locale)
+  values
+    (null, 'reports', 'sales-report',
+     'Your AI Database Insights report',
+     'Hello {{first_name}},' || chr(10) || chr(10) ||
+     'Here is your requested sales summary:' || chr(10) ||
+     '- Total revenue: {{revenue}}' || chr(10) ||
+     '- Orders: {{orders}}' || chr(10) ||
+     '- Customers: {{customers}}' || chr(10) || chr(10) ||
+     'Generated by the LIB mail + template packages ({{raw_generated_at}}).',
+     '["first_name","revenue","orders","customers","generated_at"]',
+     'active', 0, null, 'en');
+end;
+/
+-- minimal GeoIP dataset so lib_geoip_pkg answers for demo IPs
+merge into lib_geoip_locations g using (select 1 geoname_id from dual) s
+on (g.geoname_id = s.geoname_id) when not matched then
+insert (geoname_id, locale_code, continent_code, continent_name, country_iso_code,
+        country_name, city_name, time_zone)
+values (1, 'en', 'EU', 'Europe', 'HU', 'Hungary', 'Budapest', 'Europe/Budapest');
+merge into lib_geoip_blocks_v4 b using (select 1 start_ip, 4294967295 end_ip from dual) s
+on (b.start_ip = s.start_ip) when not matched then
+insert (network, start_ip, end_ip, geoname_id)
+values ('0.0.0.0/0', 1, 4294967295, 1);
+commit;
+```
+        }
+    )
+    installScript ai-post-auth (
+        execution {
+            sequence: 50
+        }
+        script {
+            content: ```
+create or replace procedure ai_post_auth is
+  l_user_id number;
+begin
+  select id into l_user_id from lib_users
+   where email_address = lower(apex_authentication.get_user);
+  -- Global user id item used by lib_profile_pkg and friends
+  apex_util.set_session_state('G_USER_ID', to_char(l_user_id), p_commit => false);
+  -- LIB session record: idempotent on apex_session_id; powers lib_rbac_pkg
+  -- current_* lookups and lib_log_pkg session events.
+  lib_authentication_pkg.post_authentication(
+    p_user_id         => l_user_id,
+    p_ip_address      => owa_util.get_cgi_env('REMOTE_ADDR'),
+    p_user_agent      => owa_util.get_cgi_env('HTTP_USER_AGENT'),
+    p_apex_session_id => to_number(v('APP_SESSION')));
+exception
+  when others then null;
+end;
+/
+```
+        }
+    )
+    deinstall {
+        scriptFile: deinstall-script.sql
+    }
+    advanced {
+        includeInAppExport: autoInstall
+    }
+)

@@ -1,0 +1,22 @@
+authorization administration-rights (
+    name: Administration Rights
+    type: plSqlFunctionBody
+    settings {
+        plsqlFunctionBody: return true;
+    }
+    error {
+        errorMessage: Insufficient privileges, user is not an Administrator
+    }
+)
+
+authorization lib-admin (
+    name: LIB Admin
+    type: plSqlFunctionBody
+    settings {
+        plsqlFunctionBody: return lib_rbac_pkg.current_has_permission('admin.access');
+    }
+    error {
+        errorMessage: The admin.access LIB permission is required
+    }
+)
+

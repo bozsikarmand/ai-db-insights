@@ -1,0 +1,118 @@
+page 9 (
+    name: Smart Filters
+    alias: SMART-FILTERS
+    title: Smart Filters
+    appearance {
+        pageTemplate: @/left-side-column
+        templateOptions: #DEFAULT#
+    }
+
+    region order-report (
+        name: Orders
+        type: cards
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select o.order_id,
+                       o.order_datetime,
+                       o.order_status,
+                       c.full_name customer_name,
+                       s.store_name,
+                       ( select sum(oi.unit_price * oi.quantity)
+                           from order_items oi
+                          where oi.order_id = o.order_id ) order_total
+                  from orders o
+                  join customers c on c.customer_id = o.customer_id
+                  join stores s on s.store_id = o.store_id
+                ```
+        }
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/cards-container
+            templateOptions: #DEFAULT#
+        }
+        title {
+            advancedFormatting: false
+            column: CUSTOMER_NAME
+        }
+        body {
+            advancedFormatting: false
+            column: STORE_NAME
+        }
+        iconAndBadge {
+            iconSource: initials
+            iconPosition: start
+            iconColumn: CUSTOMER_NAME
+            badgeColumn: ORDER_STATUS
+        }
+    )
+
+    region filters (
+        name: Filters
+        type: smartFilters
+        source {
+            filteredRegion: @order-report
+        }
+        layout {
+            sequence: 10
+            slot: leftColumn
+            columnSpan: 4
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+
+        filter P9_SEARCH (
+            type: search
+            label {
+                label: Search
+            }
+            layout {
+                sequence: 10
+            }
+            source {
+                dbColumns: CUSTOMER_NAME,STORE_NAME,ORDER_STATUS
+            }
+        )
+
+        filter P9_STORE (
+            type: checkboxGroup
+            label {
+                label: Store
+            }
+            lov {
+                type: distinctValues
+            }
+            layout {
+                sequence: 20
+            }
+            source {
+                databaseColumn: STORE_NAME
+            }
+        )
+
+        filter P9_STATUS (
+            type: radioGroup
+            label {
+                label: Status
+            }
+            lov {
+                type: distinctValues
+            }
+            layout {
+                sequence: 30
+            }
+            source {
+                databaseColumn: ORDER_STATUS
+            }
+        )
+
+    )
+
+)

@@ -1,0 +1,194 @@
+page 15 (
+    name: Audit Explorer
+    alias: AUDIT-EXPLORER
+    title: Audit Explorer
+    security {
+        authentication: required
+        authorizationScheme: @lib-admin
+        pageAccessProtection: unrestricted
+    }
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+
+    region intro (
+        name: About
+        type: staticContent
+        source {
+            htmlCode: ```html
+<p>Central app-event stream written by <strong>lib_event_pkg</strong>. AUTH rows come from lib_authentication_pkg: every login attempt (success and each failure reason) lands here with a structured, catalogued error code from lib_errors_pkg - greppable, documented, one file.</p>
+```
+        }
+        layout {
+            sequence: 5
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--scrollBody
+            ]
+        }
+    )
+
+    region events (
+        name: LIB Events
+        type: interactiveReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select id,
+                       event_at,
+                       category,
+                       action,
+                       severity,
+                       user_id,
+                       apex_session_id,
+                       ip_address,
+                       payload
+                  from lib_events
+                 order by event_at desc, id desc
+                ```
+        }
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/interactive-report
+            templateOptions: #DEFAULT#
+        }
+        pagination {
+            type: rowRangesXToY
+        }
+        actionsMenu {
+            subscription: false
+        }
+        advanced {
+            savedReportMappingIdentifier: 47110401000000000091
+        }
+
+        column ID (
+            type: hidden
+            heading {
+                heading: ID
+            }
+            layout {
+                sequence: 10
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        column EVENT_AT (
+            type: plainText
+            heading {
+                heading: When
+            }
+            layout {
+                sequence: 20
+            }
+            source {
+                dataType: date
+            }
+        )
+
+        column CATEGORY (
+            type: plainText
+            heading {
+                heading: Category
+            }
+            layout {
+                sequence: 30
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column ACTION (
+            type: plainText
+            heading {
+                heading: Action
+            }
+            layout {
+                sequence: 40
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column SEVERITY (
+            type: plainText
+            heading {
+                heading: Severity
+            }
+            layout {
+                sequence: 50
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column USER_ID (
+            type: plainText
+            heading {
+                heading: User
+            }
+            layout {
+                sequence: 60
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        column APEX_SESSION_ID (
+            type: plainText
+            heading {
+                heading: Session
+            }
+            layout {
+                sequence: 70
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        column IP_ADDRESS (
+            type: plainText
+            heading {
+                heading: IP
+            }
+            layout {
+                sequence: 80
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column PAYLOAD (
+            type: plainText
+            heading {
+                heading: Payload
+            }
+            layout {
+                sequence: 90
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+    )
+
+)

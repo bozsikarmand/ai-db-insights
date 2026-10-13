@@ -1,0 +1,39 @@
+page 8 (
+    name: Orders Calendar
+    alias: ORDERS-CALENDAR
+    title: Orders Calendar
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+
+    region orders-calendar (
+        name: Orders Calendar
+        type: calendar
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select order_id,
+                       order_datetime,
+                       'Order ' || order_id || ' (' || order_status || ')' display_title
+                  from orders
+                ```
+        }
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        settings {
+            displayColumn: DISPLAY_TITLE
+            startDateColumn: ORDER_DATETIME
+            showTime: true
+        }
+    )
+
+)

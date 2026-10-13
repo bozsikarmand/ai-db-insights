@@ -1,0 +1,133 @@
+page 11 (
+    name: Event Log
+    alias: EVENT-LOG
+    title: Event Log
+    security {
+        authentication: required
+        pageAccessProtection: unrestricted
+    }
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+
+    region events (
+        name: LIB Session Events
+        type: interactiveReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select id,
+                       creation_time,
+                       session_id,
+                       page,
+                       action,
+                       details
+                  from lib_session_events
+                 order by creation_time desc, id desc
+                ```
+        }
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/interactive-report
+            templateOptions: #DEFAULT#
+        }
+        pagination {
+            type: rowRangesXToY
+        }
+        messages {
+            whenNoDataFound: No events yet - ask a question or use the Security Lab.
+        }
+        actionsMenu {
+            subscription: false
+        }
+        advanced {
+            savedReportMappingIdentifier: 47110401000000000051
+        }
+
+        column ID (
+            type: hidden
+            heading {
+                heading: ID
+            }
+            layout {
+                sequence: 10
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        column CREATION_TIME (
+            type: plainText
+            heading {
+                heading: When
+            }
+            layout {
+                sequence: 20
+            }
+            source {
+                dataType: date
+            }
+        )
+
+        column SESSION_ID (
+            type: plainText
+            heading {
+                heading: Session
+            }
+            layout {
+                sequence: 30
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        column PAGE (
+            type: plainText
+            heading {
+                heading: Page
+            }
+            layout {
+                sequence: 40
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column ACTION (
+            type: plainText
+            heading {
+                heading: Action
+            }
+            layout {
+                sequence: 50
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column DETAILS (
+            type: plainText
+            heading {
+                heading: Details
+            }
+            layout {
+                sequence: 60
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+    )
+
+)

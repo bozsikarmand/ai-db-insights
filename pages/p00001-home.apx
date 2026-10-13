@@ -1,0 +1,430 @@
+page 1 (
+    name: Home
+    alias: HOME
+    title: Home
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+
+    region app-name (
+        name: Sales Dashboard
+        title: AI Database Insights
+        type: staticContent
+        layout {
+            sequence: 10
+            slot: breadcrumbBar
+        }
+        appearance {
+            template: @/hero
+            templateOptions: #DEFAULT#
+        }
+        image {
+            fileUrl: #APP_FILES#icons/app-icon-512.png
+        }
+    )
+
+    region tenant-subtitle (
+        name: Tenant subtitle
+        type: dynamicContent
+        source {
+            language: plsql
+            plsqlFunctionBody: ```plsql
+declare
+  l_tenant number;
+  l_sub    varchar2(400);
+begin
+  begin
+    l_tenant := lib_tenant_pkg.get_current_tenant_id;
+  exception
+    when others then l_tenant := null;
+  end;
+  if l_tenant is null then
+    select id into l_tenant from lib_tenants where slug = 'demo-corp';
+  end if;
+  l_sub := lib_settings_pkg.get_setting(
+             l_tenant, 'dashboard.subtitle',
+             'Sales analytics on the CENTRAL sample datasets');
+  htp.p('<p style="margin: 0 0 12px 0; color: #666;">'
+        || apex_escape.html(l_sub) || '</p>');
+end;
+```
+        }
+        layout {
+            sequence: 15
+            slot: body
+        }
+    )
+
+    region email-report (
+        name: Email this report
+        type: staticContent
+        layout {
+            sequence: 17
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P1_REPORT_TO (
+        type: textField
+        label {
+            label: Recipient email
+        }
+        layout {
+            sequence: 10
+            region: @email-report
+            slot: regionBody
+        }
+    )
+
+    pageItem P1_EMAIL_MSG (
+        type: displayOnly
+        label {
+            label: " "
+        }
+        layout {
+            sequence: 20
+            region: @email-report
+            slot: regionBody
+        }
+    )
+
+    region email-buttons (
+        name: Email Buttons
+        type: staticContent
+        layout {
+            sequence: 18
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button email-report-button (
+        buttonName: EMAIL_REPORT
+        label: Email this report
+        layout {
+            sequence: 10
+            region: @email-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: submitPage
+        }
+    )
+
+    process do-email-report (
+        name: Email sales report
+        type: executeCode
+        execution {
+            sequence: 10
+            point: processing
+        }
+        source {
+            location: localDatabase
+            language: plsql
+            plsqlCode: ```plsql
+declare
+  l_tpl      number;
+  l_to       varchar2(300);
+  l_tenant   number;
+  l_vars     clob;
+  l_revenue  number;
+  l_orders   number;
+  l_customers number;
+begin
+  select id into l_tpl from lib_email_templates where name = 'sales-report';
+  select id into l_tenant from lib_tenants where slug = 'demo-corp';
+  l_to := nvl(:P1_REPORT_TO,
+              lib_settings_pkg.get_setting(l_tenant, 'reports.recipient',
+                'demo@ai-db-insights.dev'));
+  select nvl(sum(oi.unit_price * oi.quantity), 0),
+         (select count(*) from orders),
+         (select count(*) from customers)
+    into l_revenue, l_orders, l_customers
+    from order_items oi;
+  l_vars := json_object(
+    'first_name'    value 'Demo',
+    'revenue'       value to_char(l_revenue, '999G999G999'),
+    'orders'        value to_char(l_orders),
+    'customers'     value to_char(l_customers),
+    'generated_at'  value to_char(systimestamp, 'YYYY-MM-DD HH24:MI'));
+  lib_email_pkg.send_template_email(
+    p_template_id => l_tpl,
+    p_recipient   => l_to,
+    p_variables   => l_vars,
+    p_tenant_id   => l_tenant );
+  :P1_EMAIL_MSG := 'Report queued for ' || l_to || ' via lib_email_pkg (see Outbound Mail).';
+exception
+  when others then
+    :P1_EMAIL_MSG := 'ERROR: ' || substr(sqlerrm, 1, 200);
+end;
+```
+        }
+        serverSideCondition {
+            type: requestIsContainedInValue
+            value: EMAIL_REPORT
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000000017
+        }
+    )
+
+    region key-metrics (
+        name: Key Metrics
+        type: cards
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select 'Total Revenue' label,
+                       to_char(nvl(sum(oi.unit_price * oi.quantity), 0),
+                               '999G999G999') value
+                  from order_items oi
+                union all
+                select 'Orders', to_char(count(*)) from orders
+                union all
+                select 'Customers', to_char(count(*)) from customers
+                union all
+                select 'Stores', to_char(count(*)) from stores
+                ```
+        }
+        layout {
+            sequence: 20
+            slot: body
+        }
+        appearance {
+            template: @/cards-container
+            templateOptions: #DEFAULT#
+        }
+        title {
+            advancedFormatting: false
+            column: VALUE
+        }
+        body {
+            advancedFormatting: false
+            column: LABEL
+        }
+    )
+
+    region monthly-revenue (
+        name: Monthly Revenue
+        type: chart
+        layout {
+            sequence: 30
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--scrollBody
+            ]
+        }
+        chart {
+            type: bar
+        }
+        legend {
+            show: false
+        }
+        axis x (
+            name: x
+            showAxis: true
+        )
+        axis y (
+            name: y
+            showAxis: true
+            value {
+                format: decimal
+                decimalPlaces: 0
+            }
+        )
+        series series (
+            name: Revenue
+            execution {
+                sequence: 10
+            }
+            source {
+                type: sqlQuery
+                sqlQuery:
+                    ```sql
+                    select to_char(trunc(o.order_datetime), 'YYYY-MM') month_label,
+                           sum(oi.unit_price * oi.quantity) revenue_value
+                      from orders o
+                      join order_items oi on oi.order_id = o.order_id
+                     group by to_char(trunc(o.order_datetime), 'YYYY-MM')
+                     order by 1
+                    ```
+            }
+            columnMapping {
+                label: MONTH_LABEL
+                value: REVENUE_VALUE
+            }
+            performance {
+                maxRowsToProcess: 100
+            }
+        )
+    )
+
+    region orders-by-store (
+        name: Orders by Store
+        type: chart
+        layout {
+            sequence: 40
+            slot: body
+            startNewRow: false
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--scrollBody
+            ]
+        }
+        chart {
+            type: pie
+        }
+        value {
+            format: decimal
+            decimalPlaces: 0
+        }
+        series series (
+            name: Orders
+            execution {
+                sequence: 10
+            }
+            source {
+                type: sqlQuery
+                sqlQuery:
+                    ```sql
+                    select s.store_name store_label,
+                           count(*) orders_value
+                      from orders o
+                      join stores s on s.store_id = o.store_id
+                     group by s.store_name
+                     order by 2 desc
+                    ```
+            }
+            columnMapping {
+                label: STORE_LABEL
+                value: ORDERS_VALUE
+            }
+            label {
+                show: true
+            }
+            performance {
+                maxRowsToProcess: 20
+            }
+        )
+    )
+
+    region top-products (
+        name: Top 5 Products by Revenue
+        type: chart
+        layout {
+            sequence: 50
+            slot: body
+            startNewRow: false
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--scrollBody
+            ]
+        }
+        chart {
+            type: bar
+        }
+        legend {
+            show: false
+        }
+        axis x (
+            name: x
+            showAxis: true
+        )
+        axis y (
+            name: y
+            showAxis: true
+            value {
+                format: decimal
+                decimalPlaces: 0
+            }
+        )
+        series series (
+            name: Revenue
+            execution {
+                sequence: 10
+            }
+            source {
+                type: sqlQuery
+                sqlQuery:
+                    ```sql
+                    select p.product_name product_label,
+                           sum(oi.unit_price * oi.quantity) revenue_value
+                      from order_items oi
+                      join products p on p.product_id = oi.product_id
+                     group by p.product_name
+                     order by 2 desc
+                     fetch first 5 rows only
+                    ```
+            }
+            columnMapping {
+                label: PRODUCT_LABEL
+                value: REVENUE_VALUE
+            }
+            performance {
+                maxRowsToProcess: 10
+            }
+        )
+    )
+
+    region store-map (
+        name: Stores
+        title: Stores
+        type: map
+        layout {
+            sequence: 60
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        map {
+            background: default
+            height: 420
+        }
+        layer stores (
+            name: Stores
+            layerType: points
+            layout {
+                sequence: 10
+            }
+            source {
+                location: localDatabase
+                tableName: STORES
+            }
+            columnMapping {
+                geometryColumnDataType: longitudeLatitude
+                latitudeColumn: LATITUDE
+                longitudeColumn: LONGITUDE
+            }
+        )
+    )
+
+)

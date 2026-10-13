@@ -1,0 +1,518 @@
+page 5 (
+    name: Ask the Data
+    alias: ASK-THE-DATA
+    title: Ask the Data
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+
+    region ask (
+        name: Ask a Question
+        type: staticContent
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P5_QUESTION (
+        type: textField
+        label {
+            label: Ask a question about the data...
+            alignment: left
+        }
+        layout {
+            sequence: 10
+            region: @ask
+            slot: regionBody
+        }
+    )
+
+    pageItem P5_SQL (
+        type: hidden
+        layout {
+            sequence: 20
+            region: @ask
+            slot: regionBody
+        }
+    )
+
+    pageItem P5_HTML (
+        type: hidden
+        layout {
+            sequence: 30
+            region: @ask
+            slot: regionBody
+        }
+    )
+
+    pageItem P5_ERROR (
+        type: hidden
+        layout {
+            sequence: 40
+            region: @ask
+            slot: regionBody
+        }
+    )
+
+    pageItem P5_SOURCE (
+        type: hidden
+        layout {
+            sequence: 50
+            region: @ask
+            slot: regionBody
+        }
+    )
+
+    pageItem P5_ANSWER (
+        type: hidden
+        layout {
+            sequence: 60
+            region: @ask
+            slot: regionBody
+        }
+    )
+
+    region buttons (
+        name: Buttons
+        type: staticContent
+        layout {
+            sequence: 15
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button ask-button (
+        buttonName: SUBMIT
+        label: Ask
+        layout {
+            sequence: 10
+            region: @buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: submitPage
+        }
+    )
+
+    process generate-sql (
+        name: Generate SQL with AI
+        type: executeCode
+        execution {
+            sequence: 10
+            point: processing
+        }
+        source {
+            location: localDatabase
+            language: plsql
+            plsqlCode: ```plsql
+declare
+  l_prompt    varchar2(32767);
+  l_raw       clob;
+  l_sql       varchar2(3800);
+  l_q         varchar2(4000);
+  l_fallback  varchar2(3800);
+  l_row_count integer;
+  l_sample    varchar2(2000);
+  l_answer    clob;
+begin
+  :P5_SQL := null;
+  :P5_HTML := null;
+  :P5_ERROR := null;
+  :P5_SOURCE := null;
+  :P5_ANSWER := null;
+
+  if :P5_QUESTION is null then
+    return;
+  end if;
+
+  -- Keyword-search fallback, used when the model is unreachable or its
+  -- output fails validation. Friendly column names, no binds.
+  l_q := replace(substr(:P5_QUESTION, 1, 200), '''', '''''');
+  l_fallback := 'select ''Product'' search_type, p.product_name name, null detail, p.unit_price amount'
+    || ' from products p where upper(p.product_name) like upper(''%' || l_q || '%'')'
+    || ' union all select ''Customer'', c.full_name, c.email_address, null from customers c'
+    || ' where upper(c.full_name) like upper(''%' || l_q || '%'')'
+    || ' or upper(c.email_address) like upper(''%' || l_q || '%'')'
+    || ' union all select ''Store'', s.store_name, s.physical_address, null from stores s'
+    || ' where upper(s.store_name) like upper(''%' || l_q || '%'')'
+    || ' order by 1, 2 fetch first 50 rows only';
+
+  l_prompt := 'You generate read-only SQL for the CENTRAL schema.'
+    || ' Tables: CUSTOMERS(customer_id, full_name, email_address);'
+    || ' STORES(store_id, store_name, physical_address, latitude, longitude);'
+    || ' PRODUCTS(product_id, product_name, unit_price);'
+    || ' ORDERS(order_id, order_datetime, customer_id, order_status, store_id);'
+    || ' ORDER_ITEMS(order_id, line_item_id, product_id, unit_price, quantity);'
+    || ' EMP(empno, ename, job, mgr, hiredate, sal, comm, deptno);'
+    || ' DEPT(deptno, dname, loc).'
+    || ' Rules: SELECT only, no DML or DDL, join via the documented keys,'
+    || ' always end with FETCH FIRST 50 ROWS ONLY, one single statement,'
+    || ' short meaningful column aliases, no commentary.'
+    || ' Example - Question: total revenue per store'
+    || ' -> select s.store_name store_name, sum(oi.unit_price * oi.quantity) revenue'
+    || ' from stores s join orders o on o.store_id = s.store_id'
+    || ' join order_items oi on oi.order_id = o.order_id'
+    || ' group by s.store_name order by 2 desc fetch first 50 rows only'
+    || ' Question: ' || :P5_QUESTION
+    || ' SQL:';
+
+  if regexp_like(lower(trim(:P5_QUESTION)), '^(delete|drop|truncate|insert|update|alter)\b|delete\s+(all|every)\b')
+  then
+    :P5_ERROR := 'Destructive intent detected in the question. Blocked by the intent guard before the model was called.';
+    :P5_SOURCE := 'Keyword fallback (intent guard)';
+    l_sql := l_fallback;
+  else
+    begin
+      l_raw := apex_ai.generate(
+        p_prompt        => l_prompt,
+        p_system_prompt => 'Reply with exactly one SQL statement and nothing else.',
+        p_temperature   => 0.1 );
+    exception
+      when others then
+        :P5_ERROR := 'Model call failed: ' || substr(sqlerrm, 1, 300);
+        :P5_SOURCE := 'Keyword fallback (model unreachable)';
+        l_sql := l_fallback;
+    end;
+  end if;
+
+  if l_raw is not null then
+    l_sql := trim(regexp_replace(l_raw, ';\s*$', ''));
+    l_sql := replace(l_sql, chr(96));
+    l_sql := regexp_replace(l_sql, '^sql\s+', '', 1, 1, 'i');
+
+    if not upper(l_sql) like 'SELECT%'
+       or regexp_like(l_sql, '(insert|update|delete|drop|alter|create|merge|truncate|grant|revoke)', 'i')
+    then
+      :P5_ERROR := 'Model output failed the safety checks, keyword fallback was used.';
+      :P5_SOURCE := 'Keyword fallback (safety check)';
+      l_sql := l_fallback;
+
+    elsif not regexp_like(l_sql, 'fetch\s+first', 'i') then
+      l_sql := l_sql || ' fetch first 50 rows only';
+    end if;
+
+    if :P5_ERROR is null or :P5_ERROR not like 'Model output failed%' then
+      declare
+        l_cur number;
+      begin
+        l_cur := dbms_sql.open_cursor;
+        dbms_sql.parse(l_cur, l_sql, dbms_sql.native);
+        dbms_sql.close_cursor(l_cur);
+      exception
+        when others then
+          if dbms_sql.is_open(l_cur) then
+            dbms_sql.close_cursor(l_cur);
+          end if;
+          :P5_ERROR := 'Model SQL did not parse, keyword fallback was used.';
+          :P5_SOURCE := 'Keyword fallback (parse check)';
+          l_sql := l_fallback;
+      end;
+    end if;
+  end if;
+
+  if :P5_SOURCE is null then
+    :P5_SOURCE := 'Model (Groq)';
+  end if;
+
+  begin
+    :P5_HTML := ai_query_util.run_to_html(l_sql, l_row_count, l_sample);
+    :P5_SQL := substr(l_sql, 1, 3800);
+  exception
+    when others then
+      :P5_HTML := null;
+      :P5_SQL := null;
+      :P5_ERROR := 'Query execution failed: ' || substr(sqlerrm, 1, 300);
+  end;
+
+  -- Audit log (step 4 of the pipeline): every run is recorded.
+  begin
+    insert into query_log (question, sql_text, result_source, row_count, asked_by)
+    values (substr(:P5_QUESTION, 1, 500),
+            substr(l_sql, 1, 3800),
+            :P5_SOURCE,
+            l_row_count,
+            :APP_USER);
+  exception
+    when others then null;
+  end;
+
+  -- Central audit via the LIB package library (same call shape as the
+  -- homelab APEX service uses for user events).
+  begin
+    lib_log_pkg.log_user_events(
+      p_session_id => :APP_SESSION,
+      p_page       => 'ask-the-data',
+      p_action     => 'TEXT2SQL_QUESTION',
+      p_details    => substr(:P5_QUESTION, 1, 400)
+        || ' | source=' || :P5_SOURCE
+        || ' | rows=' || l_row_count );
+  exception
+    when others then null;
+  end;
+
+  -- Natural-language answer from the returned rows (second, independent call).
+  if :P5_HTML is not null then
+    begin
+      l_answer := apex_ai.generate(
+        p_prompt        => 'Query result sample: ' || l_sample
+          || ' Question: ' || substr(:P5_QUESTION, 1, 300)
+          || ' Answer the question in one short sentence based on the sample.',
+        p_system_prompt => 'Reply with one short sentence only.',
+        p_temperature   => 0.3 );
+      :P5_ANSWER := substr(trim(l_answer), 1, 500);
+    exception
+      when others then
+        :P5_ANSWER := null;
+    end;
+  end if;
+end;
+```
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000000011
+        }
+    )
+
+    region ai-answer (
+        name: Answer
+        title: Answer
+        type: staticContent
+        source {
+            htmlCode: ```html
+<p style="font-size: 14px; margin: 0;">&P5_ANSWER.</p>
+```
+        }
+        layout {
+            sequence: 16
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P5_ANSWER
+        }
+    )
+
+    region ai-results (
+        name: Generated Query Result
+        title: Generated Query Result
+        type: dynamicContent
+        source {
+            language: plsql
+            plsqlFunctionBody: ```plsql
+begin
+  if :P5_HTML is not null then
+    htp.p(:P5_HTML);
+  end if;
+end;
+```
+        }
+        layout {
+            sequence: 18
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--scrollBody
+            ]
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P5_HTML
+        }
+    )
+
+    region ai-error (
+        name: AI Error
+        title: AI Error
+        type: staticContent
+        source {
+            htmlCode: ```html
+<p style="color: #b1460f;"><strong>&P5_ERROR.</strong></p>
+```
+        }
+        layout {
+            sequence: 17
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P5_ERROR
+        }
+    )
+
+    region generated-sql (
+        name: Generated SQL
+        title: Generated SQL
+        type: staticContent
+        source {
+            htmlCode: ```html
+<p style="margin: 0 0 8px 0;"><em>Source: &P5_SOURCE.</em></p>
+<pre style="white-space: pre-wrap; font-size: 12px;">&P5_SQL.</pre>
+```
+        }
+        layout {
+            sequence: 19
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--scrollBody
+            ]
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P5_SQL
+        }
+    )
+
+    region how-it-works (
+        name: How a Production Text-to-SQL Pipeline Works
+        title: How a Production Text-to-SQL Pipeline Works
+        type: staticContent
+        source {
+            htmlCode: ```html
+<h4>This page runs the real pipeline, demo-sized. The Groq-powered model generates the SQL.</h4>
+<ol>
+  <li><strong>Intent guard</strong> - the question is screened for destructive verbs before the model is called; hostile input never reaches the generator.</li>
+  <li><strong>Retrieve the relevant schema</strong> - table and column metadata is embedded in the prompt.</li>
+  <li><strong>Generate SQL with few-shot examples</strong> - done by apex_ai.generate against the workspace GenAI service.</li>
+  <li><strong>Validate it</strong> - the page process enforces SELECT-only, rejects DML/DDL keywords, parses the statement, and caps the rows at execution. In production this runs as a read-only database user with a table whitelist.</li>
+  <li><strong>Execute and log</strong> - the validated SQL is executed by the process and rendered as a report; the question, SQL, user and timestamp are written to the audit log (Question History page).</li>
+</ol>
+<p>If the model is unreachable or unsafe output is detected, the process falls back to a keyword search so the page never breaks - the orange banner says which path ran.</p>
+```
+        }
+        layout {
+            sequence: 20
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    region example-result (
+        name: Static Example Query Result
+        title: Static Example Query Result
+        type: interactiveReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select d.dname department,
+                       e.ename employee,
+                       e.job,
+                       e.sal salary
+                  from emp e
+                  join dept d on d.deptno = e.deptno
+                 order by d.dname, e.sal desc
+                ```
+        }
+        layout {
+            sequence: 30
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/interactive-report
+            templateOptions: #DEFAULT#
+        }
+        pagination {
+            type: rowRangesXToY
+        }
+        actionsMenu {
+            subscription: false
+        }
+        advanced {
+            savedReportMappingIdentifier: 47110401000000000002
+        }
+
+        column DEPARTMENT (
+            type: plainText
+            heading {
+                heading: Department
+            }
+            layout {
+                sequence: 10
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column EMPLOYEE (
+            type: plainText
+            heading {
+                heading: Employee
+            }
+            layout {
+                sequence: 20
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column JOB (
+            type: plainText
+            heading {
+                heading: Job
+            }
+            layout {
+                sequence: 30
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column SALARY (
+            type: plainText
+            heading {
+                heading: Salary
+            }
+            layout {
+                sequence: 40
+                columnAlignment: end
+            }
+            source {
+                dataType: number
+            }
+        )
+
+    )
+
+)

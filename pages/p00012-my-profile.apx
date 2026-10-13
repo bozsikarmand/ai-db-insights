@@ -1,0 +1,709 @@
+page 12 (
+    name: My Profile
+    alias: MY-PROFILE
+    title: My Profile
+    security {
+        authentication: required
+        pageAccessProtection: unrestricted
+    }
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+
+    process load-profile (
+        name: Load my profile
+        type: executeCode
+        execution {
+            sequence: 10
+            point: beforeHeader
+        }
+        source {
+            location: localDatabase
+            language: plsql
+            plsqlCode: ```plsql
+begin
+  -- G_USER_ID is set by ai_post_auth at login; fall back to a lookup so the
+  -- page also works when the post-auth hook was skipped (e.g. dev).
+  if v('G_USER_ID') is null then
+    begin
+      apex_util.set_session_state('G_USER_ID',
+        (select to_char(id) from lib_users
+          where email_address = lower(apex_authentication.get_user)),
+        p_commit => false);
+    exception when others then null;
+    end;
+  end if;
+  lib_profile_pkg.apex_load_my_profile('P12');
+  :P12MFA_STATUS := lib_mfa_pkg.check_mfa_status(to_number(v('G_USER_ID')));
+  :P12THEME := lib_theme_pkg.get_user_theme(to_number(v('G_USER_ID')), :APP_ID);
+exception
+  when others then null;
+end;
+```
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000000061
+        }
+    )
+
+    region profile (
+        name: Profile
+        title: Profile (lib_profile_pkg)
+        type: staticContent
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P12EMAIL_ADDRESS (
+        type: displayOnly
+        label {
+            label: Email
+        }
+        layout {
+            sequence: 10
+            region: @profile
+            slot: regionBody
+        }
+    )
+
+    pageItem P12FIRST_NAME (
+        type: textField
+        label {
+            label: First name
+        }
+        layout {
+            sequence: 20
+            region: @profile
+            slot: regionBody
+        }
+    )
+
+    pageItem P12LAST_NAME (
+        type: textField
+        label {
+            label: Last name
+        }
+        layout {
+            sequence: 30
+            region: @profile
+            slot: regionBody
+        }
+    )
+
+    pageItem P12SAVE_MSG (
+        type: displayOnly
+        label {
+            label: " "
+        }
+        layout {
+            sequence: 40
+            region: @profile
+            slot: regionBody
+        }
+    )
+
+    region profile-buttons (
+        name: Profile Buttons
+        type: staticContent
+        layout {
+            sequence: 15
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button save-profile (
+        buttonName: SAVE_PROFILE
+        label: Save profile
+        layout {
+            sequence: 10
+            region: @profile-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: submitPage
+        }
+    )
+
+    process save-profile (
+        name: Save my profile
+        type: executeCode
+        execution {
+            sequence: 10
+            point: processing
+        }
+        source {
+            location: localDatabase
+            language: plsql
+            plsqlCode: ```plsql
+begin
+  lib_profile_pkg.apex_save_my_profile('P12');
+  :P12SAVE_MSG := 'Profile saved via lib_profile_pkg.';
+exception
+  when others then
+    :P12SAVE_MSG := 'ERROR: ' || substr(sqlerrm, 1, 200);
+end;
+```
+        }
+        serverSideCondition {
+            type: requestIsContainedInValue
+            value: SAVE_PROFILE
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000000062
+        }
+    )
+
+    region my-session (
+        name: My LIB Session
+        title: Session (lib_session_pkg + lib_session)
+        type: interactiveReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select authenticated_at,
+                       ip_address,
+                       browser_name,
+                       os_name,
+                       city,
+                       country,
+                       mfa_verified
+                  from lib_session
+                 where apex_session_id = :APP_SESSION
+                 order by authenticated_at desc
+                ```
+        }
+        layout {
+            sequence: 20
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/interactive-report
+            templateOptions: #DEFAULT#
+        }
+        pagination {
+            type: rowRangesXToY
+        }
+        actionsMenu {
+            subscription: false
+        }
+        advanced {
+            savedReportMappingIdentifier: 47110401000000000063
+        }
+
+        column AUTHENTICATED_AT (
+            type: plainText
+            heading {
+                heading: Authenticated
+            }
+            layout {
+                sequence: 10
+            }
+            source {
+                dataType: date
+            }
+        )
+
+        column IP_ADDRESS (
+            type: plainText
+            heading {
+                heading: IP
+            }
+            layout {
+                sequence: 20
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column BROWSER_NAME (
+            type: plainText
+            heading {
+                heading: Browser
+            }
+            layout {
+                sequence: 30
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column OS_NAME (
+            type: plainText
+            heading {
+                heading: OS
+            }
+            layout {
+                sequence: 40
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column CITY (
+            type: plainText
+            heading {
+                heading: City
+            }
+            layout {
+                sequence: 50
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column COUNTRY (
+            type: plainText
+            heading {
+                heading: Country
+            }
+            layout {
+                sequence: 60
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column MFA_VERIFIED (
+            type: plainText
+            heading {
+                heading: MFA
+            }
+            layout {
+                sequence: 70
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+    )
+
+    region password (
+        name: Change Password
+        title: Change password (lib_password_pkg)
+        type: staticContent
+        layout {
+            sequence: 30
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P12CUR (
+        type: password
+        label {
+            label: Current password
+        }
+        layout {
+            sequence: 10
+            region: @password
+            slot: regionBody
+        }
+    )
+
+    pageItem P12NEW (
+        type: password
+        label {
+            label: New password
+        }
+        layout {
+            sequence: 20
+            region: @password
+            slot: regionBody
+        }
+    )
+
+    pageItem P12CONF (
+        type: password
+        label {
+            label: Confirm new password
+        }
+        layout {
+            sequence: 30
+            region: @password
+            slot: regionBody
+        }
+    )
+
+    pageItem P12PW_MSG (
+        type: displayOnly
+        label {
+            label: " "
+        }
+        layout {
+            sequence: 40
+            region: @password
+            slot: regionBody
+        }
+    )
+
+    region password-buttons (
+        name: Password Buttons
+        type: staticContent
+        layout {
+            sequence: 35
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button change-password (
+        buttonName: CHANGE_PASSWORD
+        label: Change password
+        layout {
+            sequence: 10
+            region: @password-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: submitPage
+        }
+    )
+
+    process do-change-password (
+        name: Change my password
+        type: executeCode
+        execution {
+            sequence: 20
+            point: processing
+        }
+        source {
+            location: localDatabase
+            language: plsql
+            plsqlCode: ```plsql
+begin
+  lib_password_pkg.apex_change_my_password(
+    p_current_password => :P12CUR,
+    p_new_password     => :P12NEW,
+    p_confirm_password => :P12CONF);
+  :P12PW_MSG := 'Password changed via lib_password_pkg.';
+  :P12CUR := null; :P12NEW := null; :P12CONF := null;
+exception
+  when others then
+    :P12PW_MSG := 'ERROR: ' || substr(sqlerrm, 1, 300);
+end;
+```
+        }
+        serverSideCondition {
+            type: requestIsContainedInValue
+            value: CHANGE_PASSWORD
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000000064
+        }
+    )
+
+    region mfa (
+        name: Multi-Factor Authentication
+        title: MFA (lib_mfa_pkg - TOTP)
+        type: staticContent
+        layout {
+            sequence: 40
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P12MFA_STATUS (
+        type: displayOnly
+        label {
+            label: Status
+        }
+        layout {
+            sequence: 10
+            region: @mfa
+            slot: regionBody
+        }
+    )
+
+    pageItem P12MFA_SECRET (
+        type: displayOnly
+        label {
+            label: TOTP secret (after Generate - add to an authenticator app)
+        }
+        layout {
+            sequence: 20
+            region: @mfa
+            slot: regionBody
+        }
+    )
+
+    pageItem P12MFA_CODE (
+        type: textField
+        label {
+            label: 6-digit code to confirm
+        }
+        layout {
+            sequence: 30
+            region: @mfa
+            slot: regionBody
+        }
+    )
+
+    region mfa-buttons (
+        name: MFA Buttons
+        type: staticContent
+        layout {
+            sequence: 45
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button mfa-generate (
+        buttonName: MFA_GENERATE
+        label: Generate secret
+        layout {
+            sequence: 10
+            region: @mfa-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: submitPage
+        }
+    )
+
+    button mfa-confirm (
+        buttonName: MFA_CONFIRM
+        label: Enable MFA
+        layout {
+            sequence: 20
+            region: @mfa-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: submitPage
+        }
+    )
+
+    process do-mfa-generate (
+        name: Generate TOTP secret
+        type: executeCode
+        execution {
+            sequence: 30
+            point: processing
+        }
+        source {
+            location: localDatabase
+            language: plsql
+            plsqlCode: ```plsql
+begin
+  :P12MFA_SECRET := lib_mfa_pkg.generate_secret(16);
+  :P12MFA_STATUS := 'Secret generated - confirm with a code to enable.';
+exception
+  when others then
+    :P12MFA_STATUS := 'ERROR: ' || substr(sqlerrm, 1, 200);
+end;
+```
+        }
+        serverSideCondition {
+            type: requestIsContainedInValue
+            value: MFA_GENERATE
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000000065
+        }
+    )
+
+    process do-mfa-confirm (
+        name: Enable MFA
+        type: executeCode
+        execution {
+            sequence: 40
+            point: processing
+        }
+        source {
+            location: localDatabase
+            language: plsql
+            plsqlCode: ```plsql
+declare
+  l_ok number;
+begin
+  l_ok := lib_mfa_pkg.validate_otp(:P12MFA_SECRET, to_number(:P12MFA_CODE));
+  if l_ok = 1 then
+    lib_mfa_pkg.add_authenticator(to_number(v('G_USER_ID')), :P12MFA_SECRET);
+    :P12MFA_STATUS := 'MFA enabled via lib_mfa_pkg.';
+    :P12MFA_SECRET := null;
+    :P12MFA_CODE := null;
+  else
+    :P12MFA_STATUS := 'Invalid code, MFA not enabled.';
+  end if;
+exception
+  when others then
+    :P12MFA_STATUS := 'ERROR: ' || substr(sqlerrm, 1, 200);
+end;
+```
+        }
+        serverSideCondition {
+            type: requestIsContainedInValue
+            value: MFA_CONFIRM
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000000066
+        }
+    )
+
+    region theme (
+        name: Theme Preference
+        title: Theme preference (lib_theme_pkg)
+        type: staticContent
+        layout {
+            sequence: 50
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P12THEME (
+        type: selectList
+        label {
+            label: Preferred style
+        }
+        lov {
+            type: staticValues
+            staticValues: STATIC2:Vita;Vita,Vapor;Vapor,Dark;Dark
+            displayExtraValues: true
+            displayNullValue: true
+        }
+        layout {
+            sequence: 10
+            region: @theme
+            slot: regionBody
+        }
+    )
+
+    pageItem P12THEME_MSG (
+        type: displayOnly
+        label {
+            label: " "
+        }
+        layout {
+            sequence: 20
+            region: @theme
+            slot: regionBody
+        }
+    )
+
+    region theme-buttons (
+        name: Theme Buttons
+        type: staticContent
+        layout {
+            sequence: 55
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button save-theme (
+        buttonName: SAVE_THEME
+        label: Save preference
+        layout {
+            sequence: 10
+            region: @theme-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: submitPage
+        }
+    )
+
+    process do-save-theme (
+        name: Save theme preference
+        type: executeCode
+        execution {
+            sequence: 50
+            point: processing
+        }
+        source {
+            location: localDatabase
+            language: plsql
+            plsqlCode: ```plsql
+declare
+  l_id number;
+begin
+  l_id := lib_theme_pkg.manage_user_theme(
+    p_user_id  => to_number(v('G_USER_ID')),
+    p_theme_id => 42,
+    p_style    => :P12THEME,
+    p_app_id   => :APP_ID );
+  :P12THEME_MSG := 'Preference stored by lib_theme_pkg (id=' || l_id || ').';
+exception
+  when others then
+    :P12THEME_MSG := 'ERROR: ' || substr(sqlerrm, 1, 200);
+end;
+```
+        }
+        serverSideCondition {
+            type: requestIsContainedInValue
+            value: SAVE_THEME
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000000067
+        }
+    )
+
+)

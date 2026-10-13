@@ -1,0 +1,159 @@
+page 2 (
+    name: Explore Orders
+    alias: EXPLORE
+    title: Explore Orders
+    appearance {
+        pageTemplate: @/left-side-column
+        templateOptions: #DEFAULT#
+    }
+
+    region button-bar (
+        name: Button Bar
+        type: staticContent
+        source {
+            htmlCode: <div id="active_facets"></div>
+        }
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: [
+                #DEFAULT#
+                t-ButtonRegion--noPadding
+                t-ButtonRegion--noUI
+            ]
+        }
+    )
+
+    region search (
+        name: Search
+        type: facetedSearch
+        source {
+            filteredRegion: @order-results
+        }
+        layout {
+            sequence: 10
+            slot: leftColumn
+            columnSpan: 4
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--noPadding
+                t-Region--scrollBody
+            ]
+        }
+        settings {
+            compactNosThreshold: 10000
+            showCurrentFacets: selector
+            currentFacetsSelector: #active_facets
+            showTotalRowCount: true
+            displayChartForTopNValues: 10
+        }
+
+        facet P2_SEARCH (
+            type: search
+            label {
+                label: Search
+            }
+            layout {
+                sequence: 10
+            }
+            source {
+                dbColumns: CUSTOMER_NAME,STORE_NAME,ORDER_STATUS
+            }
+        )
+
+        facet P2_STORE_NAME (
+            type: checkboxGroup
+            label {
+                label: Store
+            }
+            lov {
+                type: distinctValues
+            }
+            layout {
+                sequence: 20
+            }
+            listEntries {
+                maxDisplayedEntries: 7
+                allowToExclude: false
+            }
+            source {
+                databaseColumn: STORE_NAME
+            }
+        )
+
+        facet P2_ORDER_STATUS (
+            type: radioGroup
+            label {
+                label: Status
+            }
+            lov {
+                type: distinctValues
+            }
+            layout {
+                sequence: 30
+            }
+            listEntries {
+                zeroCountEntries: disable
+                maxDisplayedEntries: 7
+                allowToExclude: false
+            }
+            source {
+                databaseColumn: ORDER_STATUS
+            }
+        )
+
+    )
+
+    region order-results (
+        name: Order Results
+        type: cards
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select o.order_id,
+                       o.order_datetime,
+                       o.order_status,
+                       c.full_name customer_name,
+                       s.store_name,
+                       ( select sum(oi.unit_price * oi.quantity)
+                           from order_items oi
+                          where oi.order_id = o.order_id ) order_total
+                  from orders o
+                  join customers c on c.customer_id = o.customer_id
+                  join stores s on s.store_id = o.store_id
+                ```
+        }
+        layout {
+            sequence: 20
+            slot: body
+        }
+        appearance {
+            template: @/cards-container
+            templateOptions: #DEFAULT#
+        }
+        title {
+            advancedFormatting: false
+            column: CUSTOMER_NAME
+        }
+        body {
+            advancedFormatting: false
+            column: STORE_NAME
+        }
+        iconAndBadge {
+            iconSource: initials
+            iconPosition: start
+            iconColumn: CUSTOMER_NAME
+            badgeColumn: ORDER_STATUS
+            badgeLabel: status
+        }
+    )
+
+)

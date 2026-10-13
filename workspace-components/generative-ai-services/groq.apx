@@ -1,0 +1,12 @@
+genAIService groq (
+    name: Groq
+    provider: genericOpenaiApiCompatible
+    endpointUrl {
+        url: https://api.groq.com/openai/v1/chat/completions
+    }
+    advanced {
+        providerApi: chatCompletions
+        modelName: openai/gpt-oss-120b
+        serverTimeout: 60
+    }
+)

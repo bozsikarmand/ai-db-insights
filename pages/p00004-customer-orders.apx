@@ -1,0 +1,126 @@
+page 4 (
+    name: Customer Orders
+    alias: CUSTOMER-ORDERS
+    title: Customer Orders
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+
+    pageItem P4_CUSTOMER_ID (
+        type: hidden
+        layout {
+            sequence: 10
+            region: @orders
+            slot: regionBody
+        }
+    )
+
+    region orders (
+        name: Orders
+        type: interactiveReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select o.order_id,
+                       o.order_datetime,
+                       o.order_status,
+                       s.store_name,
+                       ( select sum(oi.unit_price * oi.quantity)
+                           from order_items oi
+                          where oi.order_id = o.order_id ) order_total
+                  from orders o
+                  join stores s on s.store_id = o.store_id
+                 where o.customer_id = :P4_CUSTOMER_ID
+                 order by o.order_datetime desc
+                ```
+        }
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/interactive-report
+            templateOptions: #DEFAULT#
+        }
+        pagination {
+            type: rowRangesXToY
+        }
+        messages {
+            whenNoDataFound: No orders found for this customer.
+        }
+        actionsMenu {
+            subscription: false
+        }
+
+        column ORDER_ID (
+            type: plainText
+            heading {
+                heading: Order
+            }
+            layout {
+                sequence: 10
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        column ORDER_DATETIME (
+            type: plainText
+            heading {
+                heading: Date
+            }
+            layout {
+                sequence: 20
+            }
+            source {
+                dataType: date
+            }
+        )
+
+        column ORDER_STATUS (
+            type: plainText
+            heading {
+                heading: Status
+            }
+            layout {
+                sequence: 30
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column STORE_NAME (
+            type: plainText
+            heading {
+                heading: Store
+            }
+            layout {
+                sequence: 40
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column ORDER_TOTAL (
+            type: plainText
+            heading {
+                heading: Total
+            }
+            layout {
+                sequence: 50
+                columnAlignment: end
+            }
+            source {
+                dataType: number
+            }
+        )
+
+    )
+
+)

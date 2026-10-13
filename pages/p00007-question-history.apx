@@ -1,0 +1,144 @@
+page 7 (
+    name: Question History
+    alias: QUESTION-HISTORY
+    title: Question History
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+
+    region log (
+        name: Question Log
+        type: interactiveReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select id,
+                       asked_on,
+                       asked_by,
+                       question,
+                       result_source,
+                       row_count,
+                       sql_text
+                  from query_log
+                 order by asked_on desc, id desc
+                ```
+        }
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/interactive-report
+            templateOptions: #DEFAULT#
+        }
+        pagination {
+            type: rowRangesXToY
+        }
+        messages {
+            whenNoDataFound: No questions asked yet.
+        }
+        actionsMenu {
+            subscription: false
+        }
+        advanced {
+            savedReportMappingIdentifier: 47110401000000000021
+        }
+
+        column ID (
+            type: hidden
+            heading {
+                heading: ID
+            }
+            layout {
+                sequence: 10
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        column ASKED_ON (
+            type: plainText
+            heading {
+                heading: Asked
+            }
+            layout {
+                sequence: 20
+            }
+            source {
+                dataType: date
+            }
+        )
+
+        column ASKED_BY (
+            type: plainText
+            heading {
+                heading: User
+            }
+            layout {
+                sequence: 30
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column QUESTION (
+            type: plainText
+            heading {
+                heading: Question
+            }
+            layout {
+                sequence: 40
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column RESULT_SOURCE (
+            type: plainText
+            heading {
+                heading: Source
+            }
+            layout {
+                sequence: 40
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column ROW_COUNT (
+            type: plainText
+            heading {
+                heading: Rows
+            }
+            layout {
+                sequence: 50
+                columnAlignment: end
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        column SQL_TEXT (
+            type: plainText
+            heading {
+                heading: SQL
+            }
+            layout {
+                sequence: 60
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+    )
+
+)

@@ -1,0 +1,16 @@
+authentication oracle-apex-accounts (
+    name: Oracle APEX Accounts
+    type: oracleApexAccounts
+)
+
+authentication lib-custom (
+    name: LIB Authentication
+    type: custom
+    settings {
+        authFunctionName: lib_authentication_pkg.authenticate
+    }
+    loginProcessing {
+        switchInSession: false
+        postAuthenticationProcedureName: ai_post_auth
+    }
+)

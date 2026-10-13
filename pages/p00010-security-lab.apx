@@ -1,0 +1,840 @@
+page 10 (
+    name: Security Lab
+    alias: SECURITY-LAB
+    title: Security Lab
+    security {
+        authentication: required
+        pageAccessProtection: unrestricted
+    }
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+
+    region intro (
+        name: About
+        type: staticContent
+        source {
+            htmlCode: ```html
+<p>Every action on this page runs through the LIB package library - the same PL/SQL packages that power the homelab APEX service. Password hashing and encryption run in the database JVM (Java Argon2id via password4j, loaded with loadjava).</p>
+```
+        }
+        layout {
+            sequence: 5
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--scrollBody
+            ]
+        }
+    )
+
+    region hasher (
+        name: Password Hasher
+        title: Password Hasher (lib_crypto_pkg.hash)
+        type: staticContent
+        layout {
+            sequence: 10
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P10_PASSWORD (
+        type: password
+        label {
+            label: Password to hash
+        }
+        layout {
+            sequence: 10
+            region: @hasher
+            slot: regionBody
+        }
+    )
+
+    pageItem P10_HASH (
+        type: displayOnly
+        label {
+            label: Argon2id hash
+        }
+        layout {
+            sequence: 20
+            region: @hasher
+            slot: regionBody
+        }
+    )
+
+    region hash-buttons (
+        name: Hash Buttons
+        type: staticContent
+        layout {
+            sequence: 15
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button hash-button (
+        buttonName: HASH
+        label: Hash
+        layout {
+            sequence: 10
+            region: @hash-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: submitPage
+        }
+    )
+
+    region verifier (
+        name: Verifier
+        title: Verifier (lib_crypto_pkg.verify)
+        type: staticContent
+        layout {
+            sequence: 20
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P10_VPASS (
+        type: password
+        label {
+            label: Password
+        }
+        layout {
+            sequence: 10
+            region: @verifier
+            slot: regionBody
+        }
+    )
+
+    pageItem P10_VHASH (
+        type: textField
+        label {
+            label: Hash to check against
+        }
+        layout {
+            sequence: 20
+            region: @verifier
+            slot: regionBody
+        }
+    )
+
+    pageItem P10_VERIFY_RESULT (
+        type: displayOnly
+        label {
+            label: Result
+        }
+        layout {
+            sequence: 30
+            region: @verifier
+            slot: regionBody
+        }
+    )
+
+    region verify-buttons (
+        name: Verify Buttons
+        type: staticContent
+        layout {
+            sequence: 25
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button verify-button (
+        buttonName: VERIFY
+        label: Verify
+        layout {
+            sequence: 10
+            region: @verify-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: submitPage
+        }
+    )
+
+    region generator (
+        name: Password Generator
+        title: Password Generator (lib_password_generator_pkg)
+        type: staticContent
+        layout {
+            sequence: 30
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P10_LENGTH (
+        type: numberField
+        label {
+            label: Length
+        }
+        layout {
+            sequence: 10
+            region: @generator
+            slot: regionBody
+        }
+    )
+
+    pageItem P10_GEN (
+        type: displayOnly
+        label {
+            label: Generated password
+        }
+        layout {
+            sequence: 20
+            region: @generator
+            slot: regionBody
+        }
+    )
+
+    region gen-buttons (
+        name: Generator Buttons
+        type: staticContent
+        layout {
+            sequence: 35
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button gen-button (
+        buttonName: GENERATE
+        label: Generate
+        layout {
+            sequence: 10
+            region: @gen-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: submitPage
+        }
+    )
+
+    region crypt (
+        name: Encrypt and Decrypt
+        title: Encrypt / Decrypt (lib_crypto_pkg.encrypt + decrypt)
+        type: staticContent
+        layout {
+            sequence: 40
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P10_SECRET (
+        type: textField
+        label {
+            label: Secret text
+        }
+        layout {
+            sequence: 10
+            region: @crypt
+            slot: regionBody
+        }
+    )
+
+    pageItem P10_KEY (
+        type: password
+        label {
+            label: Key
+        }
+        layout {
+            sequence: 20
+            region: @crypt
+            slot: regionBody
+        }
+    )
+
+    pageItem P10_ENC (
+        type: displayOnly
+        label {
+            label: Encrypted (use it for decrypt)
+        }
+        layout {
+            sequence: 30
+            region: @crypt
+            slot: regionBody
+        }
+    )
+
+    pageItem P10_DEC (
+        type: displayOnly
+        label {
+            label: Decrypted back
+        }
+        layout {
+            sequence: 40
+            region: @crypt
+            slot: regionBody
+        }
+    )
+
+    region crypt-buttons (
+        name: Crypt Buttons
+        type: staticContent
+        layout {
+            sequence: 45
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button encrypt-button (
+        buttonName: ENCRYPT
+        label: Encrypt
+        layout {
+            sequence: 10
+            region: @crypt-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: submitPage
+        }
+    )
+
+    button decrypt-button (
+        buttonName: DECRYPT
+        label: Decrypt
+        layout {
+            sequence: 20
+            region: @crypt-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: submitPage
+        }
+    )
+
+    process do-hash (
+        name: Hash password
+        type: executeCode
+        execution {
+            sequence: 10
+            point: processing
+        }
+        source {
+            location: localDatabase
+            language: plsql
+            plsqlCode: ```plsql
+begin
+  :P10_HASH := lib_crypto_pkg.hash(:P10_PASSWORD);
+  lib_log_pkg.log_user_events(
+    p_session_id => :APP_SESSION,
+    p_page       => 'security-lab',
+    p_action     => 'HASH_PASSWORD',
+    p_details    => 'length=' || length(nvl(:P10_PASSWORD, 'x')) );
+exception
+  when others then
+    :P10_HASH := 'ERROR: ' || substr(sqlerrm, 1, 200);
+end;
+```
+        }
+        serverSideCondition {
+            type: requestIsContainedInValue
+            value: HASH
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000000041
+        }
+    )
+
+    process do-verify (
+        name: Verify password
+        type: executeCode
+        execution {
+            sequence: 20
+            point: processing
+        }
+        source {
+            location: localDatabase
+            language: plsql
+            plsqlCode: ```plsql
+begin
+  :P10_VERIFY_RESULT := case
+    when lib_crypto_pkg.verify(:P10_VPASS, :P10_VHASH) then 'MATCH'
+    else 'NO MATCH' end;
+  lib_log_pkg.log_user_events(
+    p_session_id => :APP_SESSION,
+    p_page       => 'security-lab',
+    p_action     => 'VERIFY_PASSWORD',
+    p_details    => 'result=' || :P10_VERIFY_RESULT );
+exception
+  when others then
+    :P10_VERIFY_RESULT := 'ERROR: ' || substr(sqlerrm, 1, 200);
+end;
+```
+        }
+        serverSideCondition {
+            type: requestIsContainedInValue
+            value: VERIFY
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000000042
+        }
+    )
+
+    process do-generate (
+        name: Generate password
+        type: executeCode
+        execution {
+            sequence: 30
+            point: processing
+        }
+        source {
+            location: localDatabase
+            language: plsql
+            plsqlCode: ```plsql
+begin
+  :P10_GEN := lib_password_generator_pkg.generate(
+    p_length            => nvl(:P10_LENGTH, 16),
+    p_include_uppercase => true,
+    p_include_lowercase => true,
+    p_include_numbers   => true,
+    p_include_special   => true );
+  lib_log_pkg.log_user_events(
+    p_session_id => :APP_SESSION,
+    p_page       => 'security-lab',
+    p_action     => 'GENERATE_PASSWORD',
+    p_details    => 'length=' || nvl(:P10_LENGTH, 16) );
+exception
+  when others then
+    :P10_GEN := 'ERROR: ' || substr(sqlerrm, 1, 200);
+end;
+```
+        }
+        serverSideCondition {
+            type: requestIsContainedInValue
+            value: GENERATE
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000000043
+        }
+    )
+
+    process do-encrypt (
+        name: Encrypt text
+        type: executeCode
+        execution {
+            sequence: 40
+            point: processing
+        }
+        source {
+            location: localDatabase
+            language: plsql
+            plsqlCode: ```plsql
+begin
+  :P10_ENC := lib_crypto_pkg.encrypt(:P10_SECRET, :P10_KEY);
+  :P10_DEC := null;
+  lib_log_pkg.log_user_events(
+    p_session_id => :APP_SESSION,
+    p_page       => 'security-lab',
+    p_action     => 'ENCRYPT',
+    p_details    => 'len=' || length(nvl(:P10_SECRET, 'x')) );
+exception
+  when others then
+    :P10_ENC := 'ERROR: ' || substr(sqlerrm, 1, 200);
+end;
+```
+        }
+        serverSideCondition {
+            type: requestIsContainedInValue
+            value: ENCRYPT
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000000044
+        }
+    )
+
+    process do-decrypt (
+        name: Decrypt text
+        type: executeCode
+        execution {
+            sequence: 50
+            point: processing
+        }
+        source {
+            location: localDatabase
+            language: plsql
+            plsqlCode: ```plsql
+begin
+  :P10_DEC := lib_crypto_pkg.decrypt(:P10_ENC, :P10_KEY);
+  lib_log_pkg.log_user_events(
+    p_session_id => :APP_SESSION,
+    p_page       => 'security-lab',
+    p_action     => 'DECRYPT',
+    p_details    => null );
+exception
+  when others then
+    :P10_DEC := 'ERROR: ' || substr(sqlerrm, 1, 200);
+end;
+```
+        }
+        serverSideCondition {
+            type: requestIsContainedInValue
+            value: DECRYPT
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000000045
+        }
+    )
+
+    region breach (
+        name: Breach Check
+        title: Breach check (lib_hibp_pkg - Have I Been Pwned, k-anonymity)
+        type: staticContent
+        layout {
+            sequence: 60
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P10_BREACH_PW (
+        type: password
+        label {
+            label: Password to check (only the first 5 chars of its SHA-1 leave the database)
+        }
+        layout {
+            sequence: 10
+            region: @breach
+            slot: regionBody
+        }
+    )
+
+    pageItem P10_BREACH_RESULT (
+        type: displayOnly
+        label {
+            label: Result
+        }
+        layout {
+            sequence: 20
+            region: @breach
+            slot: regionBody
+        }
+    )
+
+    region breach-buttons (
+        name: Breach Buttons
+        type: staticContent
+        layout {
+            sequence: 65
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button breach-button (
+        buttonName: CHECK_BREACH
+        label: Check breach count
+        layout {
+            sequence: 10
+            region: @breach-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: submitPage
+        }
+    )
+
+    process do-breach (
+        name: Check password against HIBP
+        type: executeCode
+        execution {
+            sequence: 60
+            point: processing
+        }
+        source {
+            location: localDatabase
+            language: plsql
+            plsqlCode: ```plsql
+declare
+  l_count number;
+begin
+  l_count := lib_hibp_pkg.get_password_breach_count(:P10_BREACH_PW);
+  :P10_BREACH_RESULT := case
+    when l_count > 0 then 'FOUND: ' || l_count || ' known breaches (k-anonymity range query).'
+    else 'Not found in known breaches.' end;
+  lib_log_pkg.log_user_events(
+    p_session_id => :APP_SESSION,
+    p_page       => 'security-lab',
+    p_action     => 'HIBP_CHECK',
+    p_details    => 'found=' || l_count );
+exception
+  when others then
+    :P10_BREACH_RESULT := 'ERROR: ' || substr(sqlerrm, 1, 200);
+end;
+```
+        }
+        serverSideCondition {
+            type: requestIsContainedInValue
+            value: CHECK_BREACH
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000000046
+        }
+    )
+
+    region altcha (
+        name: Proof of Work
+        title: Proof-of-work CAPTCHA demo (lib_altcha_pkg)
+        type: staticContent
+        layout {
+            sequence: 70
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P10_ALT_CHALLENGE (
+        type: displayOnly
+        label {
+            label: Challenge (algorithm, challenge hash prefix, salt, signature)
+        }
+        layout {
+            sequence: 10
+            region: @altcha
+            slot: regionBody
+        }
+    )
+
+    pageItem P10_ALT_RESULT (
+        type: displayOnly
+        label {
+            label: Result
+        }
+        layout {
+            sequence: 20
+            region: @altcha
+            slot: regionBody
+        }
+    )
+
+    region altcha-buttons (
+        name: Altcha Buttons
+        type: staticContent
+        layout {
+            sequence: 75
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button altcha-create (
+        buttonName: ALTCHA_CREATE
+        label: Create challenge
+        layout {
+            sequence: 10
+            region: @altcha-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: submitPage
+        }
+    )
+
+    button altcha-solve (
+        buttonName: ALTCHA_SOLVE
+        label: Solve PoW + verify
+        layout {
+            sequence: 20
+            region: @altcha-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: submitPage
+        }
+    )
+
+    process do-altcha-create (
+        name: Create altcha challenge
+        type: executeCode
+        execution {
+            sequence: 70
+            point: processing
+        }
+        source {
+            location: localDatabase
+            language: plsql
+            plsqlCode: ```plsql
+begin
+  :P10_ALT_CHALLENGE := lib_altcha_pkg.create_challenge_json(
+    p_secret => 'REDACTED_ALTCHA_HMAC_KEY',
+    p_max_number => 100000,
+    p_expiry_secs => 600 );
+  :P10_ALT_RESULT := 'Challenge created - solve it (in production the browser JS does the work).';
+exception
+  when others then
+    :P10_ALT_RESULT := 'ERROR: ' || substr(sqlerrm, 1, 200);
+end;
+```
+        }
+        serverSideCondition {
+            type: requestIsContainedInValue
+            value: ALTCHA_CREATE
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000000047
+        }
+    )
+
+    process do-altcha-solve (
+        name: Solve and verify altcha
+        type: executeCode
+        execution {
+            sequence: 80
+            point: processing
+        }
+        source {
+            location: localDatabase
+            language: plsql
+            plsqlCode: ```plsql
+declare
+  l_alg  varchar2(20);
+  l_chal varchar2(80);
+  l_salt varchar2(400);
+  l_sig  varchar2(400);
+  l_max  number;
+  l_num  number := 0;
+  l_hex  varchar2(64);
+  l_ok   boolean := false;
+  l_t0   number := dbms_utility.get_time;
+  l_payload clob;
+  l_payload_b64 varchar2(2000);
+begin
+  apex_json.parse(:P10_ALT_CHALLENGE);
+  l_alg  := apex_json.get_varchar2('algorithm');
+  l_chal := apex_json.get_varchar2('challenge');
+  l_salt := apex_json.get_varchar2('salt');
+  l_sig  := apex_json.get_varchar2('signature');
+  l_max  := apex_json.get_number('maxnumber');
+  while l_num <= l_max loop
+    l_hex := lower(rawtohex(dbms_crypto.hash(utl_raw.cast_to_raw(l_salt || l_num), dbms_crypto.hash_sh256)));
+    if substr(l_hex, 1, length(l_chal)) = l_chal then
+      l_ok := true;
+      exit;
+    end if;
+    l_num := l_num + 1;
+  end loop;
+  if not l_ok then
+    :P10_ALT_RESULT := 'No solution found under maxnumber - try a new challenge.';
+    return;
+  end if;
+  l_payload := '{"algorithm":"' || l_alg || '","challenge":"' || l_chal
+    || '","maxnumber":' || l_max || ',"salt":"' || l_salt
+    || '","signature":"' || l_sig || '","number":' || l_num || '}';
+  l_payload_b64 := apex_web_service.blob2clobbase64(to_blob(utl_raw.cast_to_raw(l_payload)));
+  if lib_altcha_pkg.verify_solution(l_payload_b64, 'REDACTED_ALTCHA_HMAC_KEY') then
+    :P10_ALT_RESULT := 'PoW solved at ' || l_num || ' in '
+      || ((dbms_utility.get_time - l_t0) * 10) || ' ms - verify OK via lib_altcha_pkg.';
+  else
+    :P10_ALT_RESULT := 'Solved at ' || l_num || ' but verify FAILED.';
+  end if;
+  lib_log_pkg.log_user_events(
+    p_session_id => :APP_SESSION,
+    p_page       => 'security-lab',
+    p_action     => 'ALTCHA_SOLVED',
+    p_details    => 'number=' || l_num );
+exception
+  when others then
+    :P10_ALT_RESULT := 'ERROR: ' || substr(sqlerrm, 1, 200);
+end;
+```
+        }
+        serverSideCondition {
+            type: requestIsContainedInValue
+            value: ALTCHA_SOLVE
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000000048
+        }
+    )
+
+)

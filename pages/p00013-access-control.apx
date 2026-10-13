@@ -1,0 +1,625 @@
+page 13 (
+    name: Access Control
+    alias: ACCESS-CONTROL
+    title: Access Control
+    security {
+        authentication: required
+        authorizationScheme: @lib-admin
+        pageAccessProtection: unrestricted
+    }
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+
+    region intro (
+        name: About
+        type: staticContent
+        source {
+            htmlCode: ```html
+<p>RBAC and tenancy straight from the LIB library: roles and permissions (lib_rbac_pkg), tenants and tenant settings (lib_tenant_pkg / lib_settings_pkg). This page itself requires the <strong>admin.access</strong> permission - a viewer-role user never sees this menu.</p>
+```
+        }
+        layout {
+            sequence: 5
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--scrollBody
+            ]
+        }
+    )
+
+    region grant (
+        name: Grant Role
+        title: Grant a role (lib_rbac_pkg.assign_role)
+        type: staticContent
+        layout {
+            sequence: 8
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P13_USER_ID (
+        type: selectList
+        label {
+            label: User
+        }
+        lov {
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select email_address as d, id as r
+                  from lib_users
+                 order by email_address
+                ```
+        }
+        layout {
+            sequence: 10
+            region: @grant
+            slot: regionBody
+        }
+    )
+
+    pageItem P13_ROLE_ID (
+        type: selectList
+        label {
+            label: Role
+        }
+        lov {
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select display_name as d, id as r
+                  from lib_roles
+                 order by display_name
+                ```
+        }
+        layout {
+            sequence: 20
+            region: @grant
+            slot: regionBody
+        }
+    )
+
+    pageItem P13_GRANT_MSG (
+        type: displayOnly
+        label {
+            label: " "
+        }
+        layout {
+            sequence: 30
+            region: @grant
+            slot: regionBody
+        }
+    )
+
+    region grant-buttons (
+        name: Grant Buttons
+        type: staticContent
+        layout {
+            sequence: 9
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button grant-role (
+        buttonName: GRANT_ROLE
+        label: Grant
+        layout {
+            sequence: 10
+            region: @grant-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: submitPage
+        }
+    )
+
+    process do-grant (
+        name: Grant role
+        type: executeCode
+        execution {
+            sequence: 10
+            point: processing
+        }
+        source {
+            location: localDatabase
+            language: plsql
+            plsqlCode: ```plsql
+begin
+  lib_rbac_pkg.assign_role(
+    p_user_id => to_number(:P13_USER_ID),
+    p_role_id => to_number(:P13_ROLE_ID));
+  :P13_GRANT_MSG := 'Role granted via lib_rbac_pkg.';
+exception
+  when others then
+    :P13_GRANT_MSG := 'ERROR: ' || substr(sqlerrm, 1, 200);
+end;
+```
+        }
+        serverSideCondition {
+            type: requestIsContainedInValue
+            value: GRANT_ROLE
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000000071
+        }
+    )
+
+    region set-setting (
+        name: Tenant Setting
+        title: Set a tenant setting (lib_settings_pkg)
+        type: staticContent
+        layout {
+            sequence: 18
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P13_SET_KEY (
+        type: textField
+        label {
+            label: Setting key
+        }
+        layout {
+            sequence: 10
+            region: @set-setting
+            slot: regionBody
+        }
+    )
+
+    pageItem P13_SET_VALUE (
+        type: textField
+        label {
+            label: Value
+        }
+        layout {
+            sequence: 20
+            region: @set-setting
+            slot: regionBody
+        }
+    )
+
+    pageItem P13_SET_MSG (
+        type: displayOnly
+        label {
+            label: " "
+        }
+        layout {
+            sequence: 30
+            region: @set-setting
+            slot: regionBody
+        }
+    )
+
+    region set-buttons (
+        name: Setting Buttons
+        type: staticContent
+        layout {
+            sequence: 19
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button save-setting (
+        buttonName: SAVE_SETTING
+        label: Save setting
+        layout {
+            sequence: 10
+            region: @set-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: submitPage
+        }
+    )
+
+    process do-save-setting (
+        name: Save tenant setting
+        type: executeCode
+        execution {
+            sequence: 20
+            point: processing
+        }
+        source {
+            location: localDatabase
+            language: plsql
+            plsqlCode: ```plsql
+declare
+  l_tenant number;
+begin
+  select id into l_tenant from lib_tenants where slug = 'demo-corp';
+  lib_settings_pkg.set_setting(l_tenant, :P13_SET_KEY, :P13_SET_VALUE);
+  :P13_SET_MSG := 'Setting saved for tenant demo-corp via lib_settings_pkg.';
+exception
+  when others then
+    :P13_SET_MSG := 'ERROR: ' || substr(sqlerrm, 1, 200);
+end;
+```
+        }
+        serverSideCondition {
+            type: requestIsContainedInValue
+            value: SAVE_SETTING
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000000072
+        }
+    )
+
+    region users (
+        name: Users and Roles
+        type: interactiveReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select u.email_address,
+                       u.first_name || ' ' || u.last_name as full_name,
+                       listagg(r.display_name, ', ') within group (order by r.display_name) as roles,
+                       u.is_user_active
+                  from lib_users u
+                  left join lib_user_roles ur on ur.user_id = u.id
+                  left join lib_roles r on r.id = ur.role_id
+                 group by u.email_address, u.first_name, u.last_name, u.is_user_active
+                 order by u.email_address
+                ```
+        }
+        layout {
+            sequence: 20
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/interactive-report
+            templateOptions: #DEFAULT#
+        }
+        pagination {
+            type: rowRangesXToY
+        }
+        actionsMenu {
+            subscription: false
+        }
+        advanced {
+            savedReportMappingIdentifier: 47110401000000000073
+        }
+
+        column EMAIL_ADDRESS (
+            type: plainText
+            heading {
+                heading: Email
+            }
+            layout {
+                sequence: 10
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column FULL_NAME (
+            type: plainText
+            heading {
+                heading: Name
+            }
+            layout {
+                sequence: 20
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column ROLES (
+            type: plainText
+            heading {
+                heading: Roles
+            }
+            layout {
+                sequence: 30
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column IS_USER_ACTIVE (
+            type: plainText
+            heading {
+                heading: Active
+            }
+            layout {
+                sequence: 40
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+    )
+
+    region roles (
+        name: Roles and Permissions
+        type: interactiveReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select r.name as role_name,
+                       listagg(p.display_name, ', ') within group (order by p.display_name) as permissions
+                  from lib_roles r
+                  left join lib_role_permissions rp on rp.role_id = r.id
+                  left join lib_permissions p on p.id = rp.permission_id
+                 group by r.name
+                 order by r.name
+                ```
+        }
+        layout {
+            sequence: 30
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/interactive-report
+            templateOptions: #DEFAULT#
+        }
+        pagination {
+            type: rowRangesXToY
+        }
+        actionsMenu {
+            subscription: false
+        }
+        advanced {
+            savedReportMappingIdentifier: 47110401000000000074
+        }
+
+        column ROLE_NAME (
+            type: plainText
+            heading {
+                heading: Role
+            }
+            layout {
+                sequence: 10
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column PERMISSIONS (
+            type: plainText
+            heading {
+                heading: Permissions
+            }
+            layout {
+                sequence: 20
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+    )
+
+    region tenants (
+        name: Tenants
+        type: interactiveReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select id, name, slug, domain, is_active
+                  from lib_tenants
+                 order by name
+                ```
+        }
+        layout {
+            sequence: 40
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/interactive-report
+            templateOptions: #DEFAULT#
+        }
+        pagination {
+            type: rowRangesXToY
+        }
+        actionsMenu {
+            subscription: false
+        }
+        advanced {
+            savedReportMappingIdentifier: 47110401000000000075
+        }
+
+        column ID (
+            type: hidden
+            heading {
+                heading: ID
+            }
+            layout {
+                sequence: 10
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        column NAME (
+            type: plainText
+            heading {
+                heading: Name
+            }
+            layout {
+                sequence: 20
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column SLUG (
+            type: plainText
+            heading {
+                heading: Slug
+            }
+            layout {
+                sequence: 30
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column DOMAIN (
+            type: plainText
+            heading {
+                heading: Domain
+            }
+            layout {
+                sequence: 40
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column IS_ACTIVE (
+            type: plainText
+            heading {
+                heading: Active
+            }
+            layout {
+                sequence: 50
+            }
+            source {
+                dataType: number
+            }
+        )
+
+    )
+
+    region tenant-settings (
+        name: Tenant Settings
+        type: interactiveReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select t.slug as tenant_slug,
+                       s.setting_key,
+                       s.setting_value,
+                       s.updated_at
+                  from lib_settings s
+                  join lib_tenants t on t.id = s.tenant_id
+                 order by t.slug, s.setting_key
+                ```
+        }
+        layout {
+            sequence: 50
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/interactive-report
+            templateOptions: #DEFAULT#
+        }
+        pagination {
+            type: rowRangesXToY
+        }
+        actionsMenu {
+            subscription: false
+        }
+        advanced {
+            savedReportMappingIdentifier: 47110401000000000076
+        }
+
+        column TENANT_SLUG (
+            type: plainText
+            heading {
+                heading: Tenant
+            }
+            layout {
+                sequence: 10
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column SETTING_KEY (
+            type: plainText
+            heading {
+                heading: Key
+            }
+            layout {
+                sequence: 20
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column SETTING_VALUE (
+            type: plainText
+            heading {
+                heading: Value
+            }
+            layout {
+                sequence: 30
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column UPDATED_AT (
+            type: plainText
+            heading {
+                heading: Updated
+            }
+            layout {
+                sequence: 40
+            }
+            source {
+                dataType: date
+            }
+        )
+
+    )
+
+)
