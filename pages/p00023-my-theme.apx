@@ -33,6 +33,47 @@ page 23 (
         }
     )
 
+    process save-theme-cb (
+        name: SAVE_THEME_CB
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                  l_name varchar2(200);
+                  l_id   number;
+                begin
+                  apex_theme.set_user_style(
+                    p_theme_number => 42,
+                    p_id           => to_number(:P23THEME) );
+                  select name into l_name
+                    from apex_application_theme_styles
+                   where theme_style_id = to_number(:P23THEME);
+                  l_id := lib_theme_pkg.manage_user_theme(
+                    p_user_id  => to_number(v('G_USER_ID')),
+                    p_theme_id => 42,
+                    p_style    => l_name,
+                    p_app_id   => :APP_ID );
+                  apex_json.open_object;
+                  apex_json.write('name', l_name);
+                  apex_json.close_object;
+                exception
+                  when others then
+                    apex_json.open_object;
+                    apex_json.write('error', substr(sqlerrm, 1, 300));
+                    apex_json.close_object;
+                end;
+                ```
+        }
+        execution {
+            sequence: 20
+            point: ajaxCallback
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000000078
+        }
+    )
+
     region back-buttons (
         name: Back
         type: staticContent
@@ -108,20 +149,6 @@ page 23 (
         }
     )
 
-    pageItem P23THEME_MSG (
-        type: displayOnly
-        label {
-            label: " "
-        }
-        layout {
-            sequence: 20
-            region: @theme
-            slot: regionBody
-        }
-        appearance {
-            template: @/optional-floating
-        }
-    )
 
     region theme-buttons (
         name: Theme Buttons
@@ -164,59 +191,30 @@ page 23 (
             selectionType: button
             button: @save-theme
         }
-        action save-theme-run (
-            action: executeServerSideCode
+        action save-theme-call (
+            action: executeJsCode
             execution {
                 sequence: 10
                 fireOnInit: false
             }
             settings {
-                itemsToSubmit: P23THEME
-                plsqlCode:
-                    ```plsql
-                    declare
-                      l_id   number;
-                      l_name varchar2(200);
-                    begin
-                      apex_theme.set_user_style(
-                        p_theme_number => 42,
-                        p_id           => to_number(:P23THEME) );
-                      select name into l_name
-                        from apex_application_theme_styles
-                       where theme_style_id = to_number(:P23THEME);
-                      l_id := lib_theme_pkg.manage_user_theme(
-                        p_user_id  => to_number(v('G_USER_ID')),
-                        p_theme_id => 42,
-                        p_style    => l_name,
-                        p_app_id   => :APP_ID );
-                      :P23THEME_MSG := 'Style "' || l_name || '" applied via apex_theme and stored by lib_theme_pkg (id=' || l_id || '). Reload the page to see it everywhere.';
-                    exception
-                      when others then
-                        :P23THEME_MSG := 'ERROR: ' || substr(sqlerrm, 1, 200);
-                    end;
-                    ```
-            }
-        )
-        action save-theme-refresh (
-            action: refresh
-            execution {
-                sequence: 20
-                fireOnInit: false
-            }
-            affectedElements {
-                selectionType: items
-                items: [P23THEME_MSG]
-            }
-        )
-        action save-theme-reload (
-            action: executeJsCode
-            execution {
-                sequence: 30
-                fireOnInit: false
-            }
-            settings {
                 jsCode: ```javascript
-location.reload();
+apex.server.process("SAVE_THEME_CB", {
+    pageItems: "#P23THEME"
+}, {
+    success: function(data) {
+        if (data.error) {
+            apex.message.alert("Theme save failed: " + data.error);
+            return;
+        }
+        // saved server-side; reload to render the new theme style
+        apex.page.warnOnUnsavedChanges = false;
+        location.reload();
+    },
+    error: function(jqXHR, textStatus) {
+        apex.message.alert("Theme save failed: " + textStatus);
+    }
+});
 ```
             }
         )
