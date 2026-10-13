@@ -209,8 +209,15 @@ apex.server.process("SAVE_THEME_CB", {
             apex.message.alert("Theme save failed: " + data.error);
             return;
         }
-        // saved server-side; reload to render the new theme style
-        apex.page.cancelWarnOnUnsavedChanges();
+        // saved server-side; reload to render the new theme style.
+        // Remove the unsaved-changes beforeunload guard; fall back to the
+        // one-shot ignore if the unbind is unavailable in this build.
+        try {
+            apex.page.cancelWarnOnUnsavedChanges();
+        } catch (e1) {
+            try { apex.page.ignoreWarnOnUnsavedChanges(true); } catch (e2) {}
+        }
+        console.log("reloading with new theme style");
         location.reload();
     },
     error: function(jqXHR, textStatus, errorThrown) {
