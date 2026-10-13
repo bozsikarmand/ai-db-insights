@@ -1,5 +1,9 @@
 app AI-DB-INSIGHTS (
     name: AI Database Insights
+
+    appItem G_USER_ID (
+        scope: app
+    )
     genAI {
         service: @groq
     }
