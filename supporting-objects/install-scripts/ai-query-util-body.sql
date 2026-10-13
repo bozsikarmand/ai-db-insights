@@ -76,5 +76,167 @@ create or replace package body ai_query_util as
       raise;
   end run_to_html;
 
+  procedure ask is
+    l_prompt    varchar2(32767);
+    l_raw       clob;
+    l_sql       varchar2(3800);
+    l_q         varchar2(4000);
+    l_fallback  varchar2(3800);
+    l_row_count integer;
+    l_sample    varchar2(2000);
+    l_answer    clob;
+    procedure seti(p_name varchar2, p_value varchar2) is
+    begin
+      apex_util.set_session_state(p_name, p_value, p_commit => false);
+    end;
+  begin
+    seti('P5_SQL', null);
+    seti('P5_HTML', null);
+    seti('P5_ERROR', null);
+    seti('P5_SOURCE', null);
+    seti('P5_ANSWER', null);
+
+    if v('P5_QUESTION') is null then
+      return;
+    end if;
+
+    l_q := replace(substr(v('P5_QUESTION'), 1, 200), '''', '''''');
+
+    l_fallback := 'select ''Product'' search_type, p.product_name name, null detail, p.unit_price amount'
+      || ' from products p where upper(p.product_name) like upper(''%' || l_q || '%'')'
+      || ' union all select ''Customer'', c.full_name, c.email_address, null from customers c'
+      || ' where upper(c.full_name) like upper(''%' || l_q || '%'')'
+      || ' or upper(c.email_address) like upper(''%' || l_q || '%'')'
+      || ' union all select ''Store'', s.store_name, s.physical_address, null from stores s'
+      || ' where upper(s.store_name) like upper(''%' || l_q || '%'')'
+      || ' order by 1, 2 fetch first 50 rows only';
+
+    l_prompt := 'You generate read-only SQL for the CENTRAL schema.'
+      || ' Tables: CUSTOMERS(customer_id, full_name, email_address);'
+      || ' STORES(store_id, store_name, physical_address, latitude, longitude);'
+      || ' PRODUCTS(product_id, product_name, unit_price);'
+      || ' ORDERS(order_id, order_datetime, customer_id, order_status, store_id);'
+      || ' ORDER_ITEMS(order_id, line_item_id, product_id, unit_price, quantity);'
+      || ' EMP(empno, ename, job, mgr, hiredate, sal, comm, deptno);'
+      || ' DEPT(deptno, dname, loc).'
+      || ' Rules: SELECT only, no DML or DDL, join via the documented keys,'
+      || ' always end with FETCH FIRST 50 ROWS ONLY, one single statement,'
+      || ' short meaningful column aliases, no commentary.'
+      || ' Example - Question: total revenue per store'
+      || ' -> select s.store_name store_name, sum(oi.unit_price * oi.quantity) revenue'
+      || ' from stores s join orders o on o.store_id = s.store_id'
+      || ' join order_items oi on oi.order_id = o.order_id'
+      || ' group by s.store_name order by 2 desc fetch first 50 rows only'
+      || ' Question: ' || v('P5_QUESTION')
+      || ' SQL:';
+
+    if regexp_like(lower(trim(v('P5_QUESTION'))), '^(delete|drop|truncate|insert|update|alter)\b|delete\s+(all|every)\b')
+    then
+      seti('P5_ERROR', 'Destructive intent detected in the question. Blocked by the intent guard before the model was called.');
+      seti('P5_SOURCE', 'Keyword fallback (intent guard)');
+      l_sql := l_fallback;
+    else
+      begin
+        l_raw := apex_ai.generate(
+          p_prompt        => l_prompt,
+          p_system_prompt => 'Reply with exactly one SQL statement and nothing else.',
+          p_temperature   => 0.1 );
+      exception
+        when others then
+          seti('P5_ERROR', 'Model call failed: ' || substr(sqlerrm, 1, 300));
+          seti('P5_SOURCE', 'Keyword fallback (model unreachable)');
+          l_sql := l_fallback;
+      end;
+
+      if l_raw is not null then
+        l_sql := trim(regexp_replace(l_raw, ';\s*$', ''));
+        l_sql := replace(l_sql, chr(96));
+        l_sql := regexp_replace(l_sql, '^sql\s+', '', 1, 1, 'i');
+
+        if not upper(l_sql) like 'SELECT%'
+           or regexp_like(l_sql, '(insert|update|delete|drop|alter|create|merge|truncate|grant|revoke)', 'i')
+        then
+          seti('P5_ERROR', 'Model output failed the safety checks, keyword fallback was used.');
+          seti('P5_SOURCE', 'Keyword fallback (safety check)');
+          l_sql := l_fallback;
+
+        elsif not regexp_like(l_sql, 'fetch\s+first', 'i') then
+          l_sql := l_sql || ' fetch first 50 rows only';
+        end if;
+
+        if v('P5_ERROR') is null or v('P5_ERROR') not like 'Model output failed%' then
+          declare
+            l_cur number;
+          begin
+            l_cur := dbms_sql.open_cursor;
+            dbms_sql.parse(l_cur, l_sql, dbms_sql.native);
+            dbms_sql.close_cursor(l_cur);
+          exception
+            when others then
+              if dbms_sql.is_open(l_cur) then
+                dbms_sql.close_cursor(l_cur);
+              end if;
+              seti('P5_ERROR', 'Model SQL did not parse, keyword fallback was used.');
+              seti('P5_SOURCE', 'Keyword fallback (parse check)');
+              l_sql := l_fallback;
+          end;
+        end if;
+      end if;
+    end if;
+
+    if v('P5_SOURCE') is null then
+      seti('P5_SOURCE', 'Model (Groq)');
+    end if;
+
+    begin
+      seti('P5_HTML', run_to_html(l_sql, l_row_count, l_sample));
+      seti('P5_SQL', substr(l_sql, 1, 3800));
+    exception
+      when others then
+        seti('P5_HTML', null);
+        seti('P5_SQL', null);
+        seti('P5_ERROR', 'Query execution failed: ' || substr(sqlerrm, 1, 300));
+    end;
+
+    begin
+      insert into query_log (question, sql_text, result_source, row_count, asked_by)
+      values (substr(v('P5_QUESTION'), 1, 500),
+              substr(l_sql, 1, 3800),
+              v('P5_SOURCE'),
+              l_row_count,
+              v('APP_USER'));
+    exception
+      when others then null;
+    end;
+
+    begin
+      lib_log_pkg.log_user_events(
+        p_session_id => v('APP_SESSION'),
+        p_page       => 'ask-the-data',
+        p_action     => 'TEXT2SQL_QUESTION',
+        p_details    => substr(v('P5_QUESTION'), 1, 400)
+          || ' | source=' || v('P5_SOURCE')
+          || ' | rows=' || l_row_count );
+    exception
+      when others then null;
+    end;
+
+    if v('P5_HTML') is not null then
+      begin
+        l_answer := apex_ai.generate(
+          p_prompt        => 'Query result sample: ' || l_sample
+            || ' Question: ' || substr(v('P5_QUESTION'), 1, 300)
+            || ' Answer the question in one short sentence based on the sample.',
+          p_system_prompt => 'Reply with one short sentence only.',
+          p_temperature   => 0.3 );
+        seti('P5_ANSWER', substr(trim(l_answer), 1, 500));
+      exception
+        when others then
+          null;
+      end;
+    end if;
+  end ask;
+
 end ai_query_util;
+
 /

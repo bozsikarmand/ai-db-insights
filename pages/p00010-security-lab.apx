@@ -534,303 +534,429 @@ page 10 (
         }
     )
 
-    process do-altcha-create (
-        name: Create altcha challenge
-        type: executeCode
-        source {
-            plsqlCode:
-                ```plsql
-                begin
-                  :P10_ALT_CHALLENGE := lib_altcha_pkg.create_challenge_json(
-                    p_secret => 'REDACTED_ALTCHA_HMAC_KEY',
-                    p_max_number => 100000,
-                    p_expiry_secs => 600 );
-                  :P10_ALT_RESULT := 'Challenge created - solve it (in production the browser JS does the work).';
-                exception
-                  when others then
-                    :P10_ALT_RESULT := 'ERROR: ' || substr(sqlerrm, 1, 200);
-                end;
-                ```
-        }
-        execution {
-            sequence: 70
-        }
-        advanced {
-            executionMappingIdentifier: 47110401000000000047
-        }
-        serverSideCondition {
-            type: requestIsContainedInValue
-            value: ALTCHA_CREATE
-        }
-    )
 
-    process do-altcha-solve (
-        name: Solve and verify altcha
-        type: executeCode
-        source {
-            plsqlCode:
-                ```plsql
-                declare
-                  l_alg  varchar2(20);
-                  l_chal varchar2(80);
-                  l_salt varchar2(400);
-                  l_sig  varchar2(400);
-                  l_max  number;
-                  l_num  number := 0;
-                  l_hex  varchar2(64);
-                  l_ok   boolean := false;
-                  l_t0   number := dbms_utility.get_time;
-                  l_payload clob;
-                  l_payload_b64 varchar2(2000);
-                begin
-                  apex_json.parse(:P10_ALT_CHALLENGE);
-                  l_alg  := apex_json.get_varchar2('algorithm');
-                  l_chal := apex_json.get_varchar2('challenge');
-                  l_salt := apex_json.get_varchar2('salt');
-                  l_sig  := apex_json.get_varchar2('signature');
-                  l_max  := apex_json.get_number('maxnumber');
-                  while l_num <= l_max loop
-                    l_hex := lower(rawtohex(dbms_crypto.hash(utl_raw.cast_to_raw(l_salt || l_num), dbms_crypto.hash_sh256)));
-                    if substr(l_hex, 1, length(l_chal)) = l_chal then
-                      l_ok := true;
-                      exit;
-                    end if;
-                    l_num := l_num + 1;
-                  end loop;
-                  if not l_ok then
-                    :P10_ALT_RESULT := 'No solution found under maxnumber - try a new challenge.';
-                    return;
-                  end if;
-                  l_payload := '{"algorithm":"' || l_alg || '","challenge":"' || l_chal
-                    || '","maxnumber":' || l_max || ',"salt":"' || l_salt
-                    || '","signature":"' || l_sig || '","number":' || l_num || '}';
-                  l_payload_b64 := apex_web_service.blob2clobbase64(to_blob(utl_raw.cast_to_raw(l_payload)));
-                  if lib_altcha_pkg.verify_solution(l_payload_b64, 'REDACTED_ALTCHA_HMAC_KEY') then
-                    :P10_ALT_RESULT := 'PoW solved at ' || l_num || ' in '
-                      || ((dbms_utility.get_time - l_t0) * 10) || ' ms - verify OK via lib_altcha_pkg.';
-                  else
-                    :P10_ALT_RESULT := 'Solved at ' || l_num || ' but verify FAILED.';
-                  end if;
-                  lib_log_pkg.log_user_events(
-                    p_session_id => :APP_SESSION,
-                    p_page       => 'security-lab',
-                    p_action     => 'ALTCHA_SOLVED',
-                    p_details    => 'number=' || l_num );
-                exception
-                  when others then
-                    :P10_ALT_RESULT := 'ERROR: ' || substr(sqlerrm, 1, 200);
-                end;
-                ```
-        }
-        execution {
-            sequence: 80
-        }
-        advanced {
-            executionMappingIdentifier: 47110401000000000048
-        }
-        serverSideCondition {
-            type: requestIsContainedInValue
-            value: ALTCHA_SOLVE
-        }
-    )
 
-    process do-breach (
-        name: Check password against HIBP
-        type: executeCode
-        source {
-            plsqlCode:
-                ```plsql
-                declare
-                  l_count number;
-                begin
-                  l_count := lib_hibp_pkg.get_password_breach_count(:P10_BREACH_PW);
-                  :P10_BREACH_RESULT := case
-                    when l_count > 0 then 'FOUND: ' || l_count || ' known breaches (k-anonymity range query).'
-                    else 'Not found in known breaches.' end;
-                  lib_log_pkg.log_user_events(
-                    p_session_id => :APP_SESSION,
-                    p_page       => 'security-lab',
-                    p_action     => 'HIBP_CHECK',
-                    p_details    => 'found=' || l_count );
-                exception
-                  when others then
-                    :P10_BREACH_RESULT := 'ERROR: ' || substr(sqlerrm, 1, 200);
-                end;
-                ```
-        }
-        execution {
-            sequence: 60
-        }
-        advanced {
-            executionMappingIdentifier: 47110401000000000046
-        }
-        serverSideCondition {
-            type: requestIsContainedInValue
-            value: CHECK_BREACH
-        }
-    )
 
-    process do-decrypt (
-        name: Decrypt text
-        type: executeCode
-        source {
-            plsqlCode:
-                ```plsql
-                begin
-                  :P10_DEC := lib_crypto_pkg.decrypt(:P10_ENC, :P10_KEY);
-                  lib_log_pkg.log_user_events(
-                    p_session_id => :APP_SESSION,
-                    p_page       => 'security-lab',
-                    p_action     => 'DECRYPT',
-                    p_details    => null );
-                exception
-                  when others then
-                    :P10_DEC := 'ERROR: ' || substr(sqlerrm, 1, 200);
-                end;
-                ```
-        }
-        execution {
-            sequence: 50
-        }
-        advanced {
-            executionMappingIdentifier: 47110401000000000045
-        }
-        serverSideCondition {
-            type: requestIsContainedInValue
-            value: DECRYPT
-        }
-    )
 
-    process do-encrypt (
-        name: Encrypt text
-        type: executeCode
-        source {
-            plsqlCode:
-                ```plsql
-                begin
-                  :P10_ENC := lib_crypto_pkg.encrypt(:P10_SECRET, :P10_KEY);
-                  :P10_DEC := null;
-                  lib_log_pkg.log_user_events(
-                    p_session_id => :APP_SESSION,
-                    p_page       => 'security-lab',
-                    p_action     => 'ENCRYPT',
-                    p_details    => 'len=' || length(nvl(:P10_SECRET, 'x')) );
-                exception
-                  when others then
-                    :P10_ENC := 'ERROR: ' || substr(sqlerrm, 1, 200);
-                end;
-                ```
-        }
-        execution {
-            sequence: 40
-        }
-        advanced {
-            executionMappingIdentifier: 47110401000000000044
-        }
-        serverSideCondition {
-            type: requestIsContainedInValue
-            value: ENCRYPT
-        }
-    )
 
-    process do-generate (
-        name: Generate password
-        type: executeCode
-        source {
-            plsqlCode:
-                ```plsql
-                begin
-                  :P10_GEN := lib_password_generator_pkg.generate(
-                    p_length            => nvl(:P10_LENGTH, 16),
-                    p_include_uppercase => true,
-                    p_include_lowercase => true,
-                    p_include_numbers   => true,
-                    p_include_special   => true );
-                  lib_log_pkg.log_user_events(
-                    p_session_id => :APP_SESSION,
-                    p_page       => 'security-lab',
-                    p_action     => 'GENERATE_PASSWORD',
-                    p_details    => 'length=' || nvl(:P10_LENGTH, 16) );
-                exception
-                  when others then
-                    :P10_GEN := 'ERROR: ' || substr(sqlerrm, 1, 200);
-                end;
-                ```
-        }
-        execution {
-            sequence: 30
-        }
-        advanced {
-            executionMappingIdentifier: 47110401000000000043
-        }
-        serverSideCondition {
-            type: requestIsContainedInValue
-            value: GENERATE
-        }
-    )
 
-    process do-hash (
+
+
+    dynamicAction da-hash (
         name: Hash password
-        type: executeCode
-        source {
-            plsqlCode:
-                ```plsql
-                begin
-                  :P10_HASH := lib_crypto_pkg.hash(:P10_PASSWORD);
-                  lib_log_pkg.log_user_events(
-                    p_session_id => :APP_SESSION,
-                    p_page       => 'security-lab',
-                    p_action     => 'HASH_PASSWORD',
-                    p_details    => 'length=' || length(nvl(:P10_PASSWORD, 'x')) );
-                exception
-                  when others then
-                    :P10_HASH := 'ERROR: ' || substr(sqlerrm, 1, 200);
-                end;
-                ```
-        }
         execution {
             sequence: 10
         }
-        advanced {
-            executionMappingIdentifier: 47110401000000000041
+        when {
+            event: click
+            selectionType: button
+            button: @hash-button
         }
-        serverSideCondition {
-            type: requestIsContainedInValue
-            value: HASH
-        }
+        action da-hash-run (
+            action: executeServerSideCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                plsqlCode:
+                    ```plsql
+                    begin
+                      :P10_HASH := lib_crypto_pkg.hash(:P10_PASSWORD);
+                      lib_log_pkg.log_user_events(
+                        p_session_id => :APP_SESSION,
+                        p_page       => 'security-lab',
+                        p_action     => 'HASH_PASSWORD',
+                        p_details    => 'length=' || length(nvl(:P10_PASSWORD, 'x')) );
+                    exception
+                      when others then
+                        :P10_HASH := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                    end;
+                    ```
+            }
+        )
+        action da-hash-refresh (
+            action: refresh
+            execution {
+                sequence: 20
+                fireOnInit: false
+            }
+            affectedElements {
+                selectionType: items
+                items: [P10_HASH]
+            }
+        )
     )
-
-    process do-verify (
+    dynamicAction da-verify (
         name: Verify password
-        type: executeCode
-        source {
-            plsqlCode:
-                ```plsql
-                begin
-                  :P10_VERIFY_RESULT := case
-                    when lib_crypto_pkg.verify(:P10_VPASS, :P10_VHASH) then 'MATCH'
-                    else 'NO MATCH' end;
-                  lib_log_pkg.log_user_events(
-                    p_session_id => :APP_SESSION,
-                    p_page       => 'security-lab',
-                    p_action     => 'VERIFY_PASSWORD',
-                    p_details    => 'result=' || :P10_VERIFY_RESULT );
-                exception
-                  when others then
-                    :P10_VERIFY_RESULT := 'ERROR: ' || substr(sqlerrm, 1, 200);
-                end;
-                ```
-        }
         execution {
-            sequence: 20
+            sequence: 10
         }
-        advanced {
-            executionMappingIdentifier: 47110401000000000042
+        when {
+            event: click
+            selectionType: button
+            button: @verify-button
         }
-        serverSideCondition {
-            type: requestIsContainedInValue
-            value: VERIFY
+        action da-verify-run (
+            action: executeServerSideCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                itemsToSubmit: P10_VPASS,P10_VHASH
+                plsqlCode:
+                    ```plsql
+                    begin
+                      :P10_VERIFY_RESULT := case
+                        when lib_crypto_pkg.verify(:P10_VPASS, :P10_VHASH) then 'MATCH'
+                        else 'NO MATCH' end;
+                      lib_log_pkg.log_user_events(
+                        p_session_id => :APP_SESSION,
+                        p_page       => 'security-lab',
+                        p_action     => 'VERIFY_PASSWORD',
+                        p_details    => 'result=' || :P10_VERIFY_RESULT );
+                    exception
+                      when others then
+                        :P10_VERIFY_RESULT := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                    end;
+                    ```
+            }
+        )
+        action da-verify-refresh (
+            action: refresh
+            execution {
+                sequence: 20
+                fireOnInit: false
+            }
+            affectedElements {
+                selectionType: items
+                items: [P10_VERIFY_RESULT]
+            }
+        )
+    )
+    dynamicAction da-generate (
+        name: Generate password
+        execution {
+            sequence: 10
         }
+        when {
+            event: click
+            selectionType: button
+            button: @gen-button
+        }
+        action da-generate-run (
+            action: executeServerSideCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                itemsToSubmit: P10_LENGTH
+                plsqlCode:
+                    ```plsql
+                    begin
+                      :P10_GEN := lib_password_generator_pkg.generate(
+                        p_length            => nvl(:P10_LENGTH, 16),
+                        p_include_uppercase => true,
+                        p_include_lowercase => true,
+                        p_include_numbers   => true,
+                        p_include_special   => true );
+                      lib_log_pkg.log_user_events(
+                        p_session_id => :APP_SESSION,
+                        p_page       => 'security-lab',
+                        p_action     => 'GENERATE_PASSWORD',
+                        p_details    => 'length=' || nvl(:P10_LENGTH, 16) );
+                    exception
+                      when others then
+                        :P10_GEN := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                    end;
+                    ```
+            }
+        )
+        action da-generate-refresh (
+            action: refresh
+            execution {
+                sequence: 20
+                fireOnInit: false
+            }
+            affectedElements {
+                selectionType: items
+                items: [P10_GEN]
+            }
+        )
+    )
+    dynamicAction da-encrypt (
+        name: Encrypt text
+        execution {
+            sequence: 10
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @encrypt-button
+        }
+        action da-encrypt-run (
+            action: executeServerSideCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                itemsToSubmit: P10_SECRET,P10_KEY
+                plsqlCode:
+                    ```plsql
+                    begin
+                      :P10_ENC := lib_crypto_pkg.encrypt(:P10_SECRET, :P10_KEY);
+                      :P10_DEC := null;
+                      lib_log_pkg.log_user_events(
+                        p_session_id => :APP_SESSION,
+                        p_page       => 'security-lab',
+                        p_action     => 'ENCRYPT',
+                        p_details    => 'len=' || length(nvl(:P10_SECRET, 'x')) );
+                    exception
+                      when others then
+                        :P10_ENC := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                    end;
+                    ```
+            }
+        )
+        action da-encrypt-refresh (
+            action: refresh
+            execution {
+                sequence: 20
+                fireOnInit: false
+            }
+            affectedElements {
+                selectionType: items
+                items: [P10_ENC, P10_DEC]
+            }
+        )
+    )
+    dynamicAction da-decrypt (
+        name: Decrypt text
+        execution {
+            sequence: 10
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @decrypt-button
+        }
+        action da-decrypt-run (
+            action: executeServerSideCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                itemsToSubmit: P10_KEY
+                plsqlCode:
+                    ```plsql
+                    begin
+                      :P10_DEC := lib_crypto_pkg.decrypt(:P10_ENC, :P10_KEY);
+                      lib_log_pkg.log_user_events(
+                        p_session_id => :APP_SESSION,
+                        p_page       => 'security-lab',
+                        p_action     => 'DECRYPT',
+                        p_details    => null );
+                    exception
+                      when others then
+                        :P10_DEC := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                    end;
+                    ```
+            }
+        )
+        action da-decrypt-refresh (
+            action: refresh
+            execution {
+                sequence: 20
+                fireOnInit: false
+            }
+            affectedElements {
+                selectionType: items
+                items: [P10_DEC]
+            }
+        )
+    )
+    dynamicAction da-breach (
+        name: Check password against HIBP
+        execution {
+            sequence: 10
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @breach-button
+        }
+        action da-breach-run (
+            action: executeServerSideCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                itemsToSubmit: P10_BREACH_PW
+                plsqlCode:
+                    ```plsql
+                    declare
+                      l_count number;
+                    begin
+                      l_count := lib_hibp_pkg.get_password_breach_count(:P10_BREACH_PW);
+                      :P10_BREACH_RESULT := case
+                        when l_count > 0 then 'FOUND: ' || l_count || ' known breaches (k-anonymity range query).'
+                        else 'Not found in known breaches.' end;
+                      lib_log_pkg.log_user_events(
+                        p_session_id => :APP_SESSION,
+                        p_page       => 'security-lab',
+                        p_action     => 'HIBP_CHECK',
+                        p_details    => 'found=' || l_count );
+                    exception
+                      when others then
+                        :P10_BREACH_RESULT := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                    end;
+                    ```
+            }
+        )
+        action da-breach-refresh (
+            action: refresh
+            execution {
+                sequence: 20
+                fireOnInit: false
+            }
+            affectedElements {
+                selectionType: items
+                items: [P10_BREACH_RESULT]
+            }
+        )
+    )
+    dynamicAction da-altcha-create (
+        name: Create altcha challenge
+        execution {
+            sequence: 10
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @altcha-create
+        }
+        action da-altcha-create-run (
+            action: executeServerSideCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                plsqlCode:
+                    ```plsql
+                    begin
+                      :P10_ALT_CHALLENGE := lib_altcha_pkg.create_challenge_json(
+                        p_secret => 'REDACTED_ALTCHA_HMAC_KEY',
+                        p_max_number => 100000,
+                        p_expiry_secs => 600 );
+                      :P10_ALT_RESULT := 'Challenge created - solve it (in production the browser JS does the work).';
+                    exception
+                      when others then
+                        :P10_ALT_RESULT := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                    end;
+                    ```
+            }
+        )
+        action da-altcha-create-refresh (
+            action: refresh
+            execution {
+                sequence: 20
+                fireOnInit: false
+            }
+            affectedElements {
+                selectionType: items
+                items: [P10_ALT_CHALLENGE, P10_ALT_RESULT]
+            }
+        )
+    )
+    dynamicAction da-altcha-solve (
+        name: Solve and verify altcha
+        execution {
+            sequence: 10
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @altcha-solve
+        }
+        action da-altcha-solve-run (
+            action: executeServerSideCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                plsqlCode:
+                    ```plsql
+                    declare
+                      l_alg  varchar2(20);
+                      l_chal varchar2(80);
+                      l_salt varchar2(400);
+                      l_sig  varchar2(400);
+                      l_max  number;
+                      l_num  number := 0;
+                      l_hex  varchar2(64);
+                      l_ok   boolean := false;
+                      l_t0   number := dbms_utility.get_time;
+                      l_payload clob;
+                      l_payload_b64 varchar2(2000);
+                    begin
+                      apex_json.parse(:P10_ALT_CHALLENGE);
+                      l_alg  := apex_json.get_varchar2('algorithm');
+                      l_chal := apex_json.get_varchar2('challenge');
+                      l_salt := apex_json.get_varchar2('salt');
+                      l_sig  := apex_json.get_varchar2('signature');
+                      l_max  := apex_json.get_number('maxnumber');
+                      while l_num <= l_max loop
+                        l_hex := lower(rawtohex(dbms_crypto.hash(utl_raw.cast_to_raw(l_salt || l_num), dbms_crypto.hash_sh256)));
+                        if substr(l_hex, 1, length(l_chal)) = l_chal then
+                          l_ok := true;
+                          exit;
+                        end if;
+                        l_num := l_num + 1;
+                      end loop;
+                      if not l_ok then
+                        :P10_ALT_RESULT := 'No solution found under maxnumber - try a new challenge.';
+                        return;
+                      end if;
+                      l_payload := '{"algorithm":"' || l_alg || '","challenge":"' || l_chal
+                        || '","maxnumber":' || l_max || ',"salt":"' || l_salt
+                        || '","signature":"' || l_sig || '","number":' || l_num || '}';
+                      l_payload_b64 := apex_web_service.blob2clobbase64(to_blob(utl_raw.cast_to_raw(l_payload)));
+                      if lib_altcha_pkg.verify_solution(l_payload_b64, 'REDACTED_ALTCHA_HMAC_KEY') then
+                        :P10_ALT_RESULT := 'PoW solved at ' || l_num || ' in '
+                          || ((dbms_utility.get_time - l_t0) * 10) || ' ms - verify OK via lib_altcha_pkg.';
+                      else
+                        :P10_ALT_RESULT := 'Solved at ' || l_num || ' but verify FAILED.';
+                      end if;
+                      lib_log_pkg.log_user_events(
+                        p_session_id => :APP_SESSION,
+                        p_page       => 'security-lab',
+                        p_action     => 'ALTCHA_SOLVED',
+                        p_details    => 'number=' || l_num );
+                    exception
+                      when others then
+                        :P10_ALT_RESULT := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                    end;
+                    ```
+            }
+        )
+        action da-altcha-solve-refresh (
+            action: refresh
+            execution {
+                sequence: 20
+                fireOnInit: false
+            }
+            affectedElements {
+                selectionType: items
+                items: [P10_ALT_RESULT]
+            }
+        )
     )
 
 )

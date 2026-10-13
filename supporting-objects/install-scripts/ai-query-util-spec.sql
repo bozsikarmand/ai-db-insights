@@ -7,5 +7,11 @@ create or replace package ai_query_util as
     p_sql       in varchar2,
     p_row_count out integer,
     p_sample    out varchar2 ) return varchar2;
+
+  -- Ask the Data pipeline (page 5 dynamic action). Reads P5_QUESTION from
+  -- session state and writes P5_SQL / P5_HTML / P5_ERROR / P5_SOURCE /
+  -- P5_ANSWER back via session state. Kept in the package because the
+  -- dynamic action's inline PL/SQL box is limited to 4000 bytes.
+  procedure ask;
 end ai_query_util;
 /

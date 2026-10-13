@@ -640,63 +640,96 @@ page 13 (
         }
     )
 
-    process do-grant (
+
+
+    dynamicAction da-grant-role (
         name: Grant role
-        type: executeCode
-        source {
-            plsqlCode:
-                ```plsql
-                begin
-                  lib_rbac_pkg.assign_role(
-                    p_user_id => to_number(:P13_USER_ID),
-                    p_role_id => to_number(:P13_ROLE_ID));
-                  :P13_GRANT_MSG := 'Role granted via lib_rbac_pkg.';
-                exception
-                  when others then
-                    :P13_GRANT_MSG := 'ERROR: ' || substr(sqlerrm, 1, 200);
-                end;
-                ```
-        }
         execution {
             sequence: 10
         }
-        advanced {
-            executionMappingIdentifier: 47110401000000000071
+        when {
+            event: click
+            selectionType: button
+            button: @grant-role
         }
-        serverSideCondition {
-            type: requestIsContainedInValue
-            value: GRANT_ROLE
-        }
+        action da-grant-role-run (
+            action: executeServerSideCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                itemsToSubmit: P13_USER_ID,P13_ROLE_ID
+                plsqlCode:
+                    ```plsql
+                    begin
+                      lib_rbac_pkg.assign_role(
+                        p_user_id => to_number(:P13_USER_ID),
+                        p_role_id => to_number(:P13_ROLE_ID));
+                      :P13_GRANT_MSG := 'Role granted via lib_rbac_pkg.';
+                    exception
+                      when others then
+                        :P13_GRANT_MSG := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                    end;
+                    ```
+            }
+        )
+        action da-grant-role-refresh (
+            action: refresh
+            execution {
+                sequence: 20
+                fireOnInit: false
+            }
+            affectedElements {
+                selectionType: items
+                items: [P13_GRANT_MSG]
+            }
+        )
     )
-
-    process do-save-setting (
+    dynamicAction da-save-setting (
         name: Save tenant setting
-        type: executeCode
-        source {
-            plsqlCode:
-                ```plsql
-                declare
-                  l_tenant number;
-                begin
-                  select id into l_tenant from lib_tenants where slug = 'demo-corp';
-                  lib_settings_pkg.set_setting(l_tenant, :P13_SET_KEY, :P13_SET_VALUE);
-                  :P13_SET_MSG := 'Setting saved for tenant demo-corp via lib_settings_pkg.';
-                exception
-                  when others then
-                    :P13_SET_MSG := 'ERROR: ' || substr(sqlerrm, 1, 200);
-                end;
-                ```
-        }
         execution {
             sequence: 20
         }
-        advanced {
-            executionMappingIdentifier: 47110401000000000072
+        when {
+            event: click
+            selectionType: button
+            button: @save-setting
         }
-        serverSideCondition {
-            type: requestIsContainedInValue
-            value: SAVE_SETTING
-        }
+        action da-save-setting-run (
+            action: executeServerSideCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                itemsToSubmit: P13_SET_KEY,P13_SET_VALUE
+                plsqlCode:
+                    ```plsql
+                    declare
+                      l_tenant number;
+                    begin
+                      select id into l_tenant from lib_tenants where slug = 'demo-corp';
+                      lib_settings_pkg.set_setting(l_tenant, :P13_SET_KEY, :P13_SET_VALUE);
+                      :P13_SET_MSG := 'Setting saved for tenant demo-corp via lib_settings_pkg.';
+                    exception
+                      when others then
+                        :P13_SET_MSG := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                    end;
+                    ```
+            }
+        )
+        action da-save-setting-refresh (
+            action: refresh
+            execution {
+                sequence: 20
+                fireOnInit: false
+            }
+            affectedElements {
+                selectionType: items
+                items: [P13_SET_MSG]
+            }
+        )
     )
 
 )

@@ -2,226 +2,49 @@ page 12 (
     name: My Profile
     alias: MY-PROFILE
     title: My Profile
+    security {
+        authentication: required
+        pageAccessProtection: unrestricted
+    }
     appearance {
         pageTemplate: @/standard
         templateOptions: #DEFAULT#
     }
-    security {
-        pageAccessProtection: unrestricted
-    }
 
-    region mfa (
-        name: Multi-Factor Authentication
-        title: MFA (lib_mfa_pkg - TOTP)
-        type: staticContent
-        layout {
-            sequence: 40
-            slot: body
-        }
-        appearance {
-            template: @/standard
-            templateOptions: #DEFAULT#
-        }
-    )
-
-    region mfa-buttons (
-        name: MFA Buttons
-        type: staticContent
-        layout {
-            sequence: 45
-            slot: body
-        }
-        appearance {
-            template: @/buttons-container
-            templateOptions: #DEFAULT#
-        }
-    )
-
-    region my-session (
-        name: My LIB Session
-        title: Session (lib_session_pkg + lib_session)
-        type: interactiveReport
+    process load-profile (
+        name: Load my profile
+        type: executeCode
         source {
-            location: localDatabase
-            type: sqlQuery
-            sqlQuery:
-                ```sql
-                select authenticated_at,
-                       ip_address,
-                       browser_name,
-                       os_name,
-                       city,
-                       country,
-                       mfa_verified
-                  from lib_session
-                 where apex_session_id = :APP_SESSION
-                 order by authenticated_at desc
+            plsqlCode:
+                ```plsql
+                declare
+                  l_uid number;
+                begin
+                  -- G_USER_ID is set by ai_post_auth at login; fall back to a lookup so the
+                  -- page also works when the post-auth hook was skipped (e.g. dev).
+                  if v('G_USER_ID') is null then
+                    begin
+                      select id into l_uid from lib_users
+                       where email_address = lower(v('APP_USER'));
+                      apex_util.set_session_state('G_USER_ID', to_char(l_uid), p_commit => false);
+                    exception when others then null;
+                    end;
+                  end if;
+                  lib_profile_pkg.apex_load_my_profile('P12');
+                  if v('P12MFA_SECRET') is null then
+                    :P12MFA_STATUS := lib_mfa_pkg.check_mfa_status(to_number(v('G_USER_ID')));
+                  end if;
+                exception
+                  when others then null;
+                end;
                 ```
         }
-        layout {
-            sequence: 20
-            slot: body
-        }
-        appearance {
-            template: @/interactive-report
-            templateOptions: #DEFAULT#
-        }
-        pagination {
-            type: rowRangesXToY
-        }
-        searchBar {
-            rowsPerPageSelector: true
-        }
-        actionsMenu {
-            rowsPerPage: false
-            savePublicReport: true
+        execution {
+            sequence: 10
+            point: beforeHeader
         }
         advanced {
-            savedReportMappingIdentifier: 47110401000000000063
-        }
-
-        column AUTHENTICATED_AT (
-            type: plainText
-            heading {
-                heading: Authenticated
-            }
-            layout {
-                sequence: 10
-            }
-            source {
-                dataType: date
-            }
-            advanced {
-                endUserAlias: A
-            }
-        )
-
-        column BROWSER_NAME (
-            type: plainText
-            heading {
-                heading: Browser
-            }
-            layout {
-                sequence: 30
-            }
-            source {
-                dataType: varchar2
-            }
-            advanced {
-                endUserAlias: C
-            }
-        )
-
-        column CITY (
-            type: plainText
-            heading {
-                heading: City
-            }
-            layout {
-                sequence: 50
-            }
-            source {
-                dataType: varchar2
-            }
-            advanced {
-                endUserAlias: E
-            }
-        )
-
-        column COUNTRY (
-            type: plainText
-            heading {
-                heading: Country
-            }
-            layout {
-                sequence: 60
-            }
-            source {
-                dataType: varchar2
-            }
-            advanced {
-                endUserAlias: F
-            }
-        )
-
-        column IP_ADDRESS (
-            type: plainText
-            heading {
-                heading: IP
-            }
-            layout {
-                sequence: 20
-            }
-            source {
-                dataType: varchar2
-            }
-            advanced {
-                endUserAlias: B
-            }
-        )
-
-        column MFA_VERIFIED (
-            type: plainText
-            heading {
-                heading: MFA
-            }
-            layout {
-                sequence: 70
-            }
-            source {
-                dataType: varchar2
-            }
-            advanced {
-                endUserAlias: G
-            }
-        )
-
-        column OS_NAME (
-            type: plainText
-            heading {
-                heading: OS
-            }
-            layout {
-                sequence: 40
-            }
-            source {
-                dataType: varchar2
-            }
-            advanced {
-                endUserAlias: D
-            }
-        )
-
-        page {
-            borderWidth: 0.5
-            borderColor: #666666
-        }
-    )
-
-    region password (
-        name: Change Password
-        title: Change password (lib_password_pkg)
-        type: staticContent
-        layout {
-            sequence: 30
-            slot: body
-        }
-        appearance {
-            template: @/standard
-            templateOptions: #DEFAULT#
-        }
-    )
-
-    region password-buttons (
-        name: Password Buttons
-        type: staticContent
-        layout {
-            sequence: 35
-            slot: body
-        }
-        appearance {
-            template: @/buttons-container
-            templateOptions: #DEFAULT#
+            executionMappingIdentifier: 47110401000000000061
         }
     )
 
@@ -236,76 +59,6 @@ page 12 (
         appearance {
             template: @/standard
             templateOptions: #DEFAULT#
-        }
-    )
-
-    region profile-buttons (
-        name: Profile Buttons
-        type: staticContent
-        layout {
-            sequence: 15
-            slot: body
-        }
-        appearance {
-            template: @/buttons-container
-            templateOptions: #DEFAULT#
-        }
-    )
-
-    region theme (
-        name: Theme Preference
-        title: Theme preference (lib_theme_pkg)
-        type: staticContent
-        layout {
-            sequence: 50
-            slot: body
-        }
-        appearance {
-            template: @/standard
-            templateOptions: #DEFAULT#
-        }
-    )
-
-    region theme-buttons (
-        name: Theme Buttons
-        type: staticContent
-        layout {
-            sequence: 55
-            slot: body
-        }
-        appearance {
-            template: @/buttons-container
-            templateOptions: #DEFAULT#
-        }
-    )
-
-    pageItem P12CONF (
-        type: password
-        label {
-            label: Confirm new password
-        }
-        layout {
-            sequence: 30
-            region: @password
-            slot: regionBody
-        }
-        appearance {
-            template: @/optional-floating
-        }
-    )
-
-    pageItem P12CUR (
-        type: password
-        label {
-            label: Current password
-        }
-        layout {
-            sequence: 10
-            region: @password
-            slot: regionBody
-        }
-        appearance {
-            template: @/optional-floating
         }
     )
 
@@ -393,6 +146,447 @@ page 12 (
         }
     )
 
+    pageItem P12LOCALE (
+        type: selectList
+        label {
+            label: Locale
+        }
+        lov {
+            type: staticValues
+            staticValues: STATIC2:English;en,Hungarian;hu
+            displayExtraValues: true
+            displayNullValue: true
+        }
+        layout {
+            sequence: 35
+            region: @profile
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
+    pageItem P12SAVE_MSG (
+        type: displayOnly
+        label {
+            label: " "
+        }
+        layout {
+            sequence: 40
+            region: @profile
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
+    region profile-buttons (
+        name: Profile Buttons
+        type: staticContent
+        layout {
+            sequence: 15
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button save-profile (
+        buttonName: SAVE_PROFILE
+        label: Save profile
+        layout {
+            sequence: 10
+            region: @profile-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+        }
+    )
+
+    dynamicAction da-save-profile (
+        name: Save profile
+        execution {
+            sequence: 10
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @save-profile
+        }
+        action save-profile-run (
+            action: executeServerSideCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                itemsToSubmit: P12FIRST_NAME,P12MIDDLE_NAME,P12LAST_NAME,P12LOCALE
+                plsqlCode:
+                    ```plsql
+                    begin
+                      lib_profile_pkg.apex_save_my_profile('P12');
+                      :P12SAVE_MSG := 'Profile saved via lib_profile_pkg.';
+                    exception
+                      when others then
+                        :P12SAVE_MSG := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                    end;
+                    ```
+            }
+        )
+        action save-profile-refresh (
+            action: refresh
+            execution {
+                sequence: 20
+                fireOnInit: false
+            }
+            affectedElements {
+                selectionType: items
+                items: [P12SAVE_MSG]
+            }
+        )
+    )
+
+    region my-session (
+        name: My LIB Session
+        title: Session (lib_session_pkg + lib_session)
+        type: interactiveReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select authenticated_at,
+                       ip_address,
+                       browser_name,
+                       os_name,
+                       city,
+                       country,
+                       mfa_verified
+                  from lib_session
+                 where apex_session_id = :APP_SESSION
+                 order by authenticated_at desc
+                ```
+        }
+        layout {
+            sequence: 20
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/interactive-report
+            templateOptions: #DEFAULT#
+        }
+        pagination {
+            type: rowRangesXToY
+        }
+        actionsMenu {
+            subscription: false
+        }
+        advanced {
+            savedReportMappingIdentifier: 47110401000000000063
+        }
+
+        column AUTHENTICATED_AT (
+            type: plainText
+            heading {
+                heading: Authenticated
+            }
+            layout {
+                sequence: 10
+            }
+            source {
+                dataType: date
+            }
+        )
+
+        column IP_ADDRESS (
+            type: plainText
+            heading {
+                heading: IP
+            }
+            layout {
+                sequence: 20
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column BROWSER_NAME (
+            type: plainText
+            heading {
+                heading: Browser
+            }
+            layout {
+                sequence: 30
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column OS_NAME (
+            type: plainText
+            heading {
+                heading: OS
+            }
+            layout {
+                sequence: 40
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column CITY (
+            type: plainText
+            heading {
+                heading: City
+            }
+            layout {
+                sequence: 50
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column COUNTRY (
+            type: plainText
+            heading {
+                heading: Country
+            }
+            layout {
+                sequence: 60
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column MFA_VERIFIED (
+            type: plainText
+            heading {
+                heading: MFA
+            }
+            layout {
+                sequence: 70
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+    )
+
+    region password (
+        name: Change Password
+        title: Change password (lib_password_pkg)
+        type: staticContent
+        layout {
+            sequence: 30
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P12CUR (
+        type: password
+        label {
+            label: Current password
+        }
+        layout {
+            sequence: 10
+            region: @password
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
+    pageItem P12NEW (
+        type: password
+        label {
+            label: New password
+        }
+        layout {
+            sequence: 20
+            region: @password
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
+    pageItem P12CONF (
+        type: password
+        label {
+            label: Confirm new password
+        }
+        layout {
+            sequence: 30
+            region: @password
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
+    pageItem P12PW_MSG (
+        type: displayOnly
+        label {
+            label: " "
+        }
+        layout {
+            sequence: 40
+            region: @password
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
+    region password-buttons (
+        name: Password Buttons
+        type: staticContent
+        layout {
+            sequence: 35
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button change-password (
+        buttonName: CHANGE_PASSWORD
+        label: Change password
+        layout {
+            sequence: 10
+            region: @password-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+        }
+    )
+
+    dynamicAction da-change-password (
+        name: Change password
+        execution {
+            sequence: 20
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @change-password
+        }
+        action change-password-run (
+            action: executeServerSideCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                itemsToSubmit: P12CUR,P12NEW,P12CONF
+                plsqlCode:
+                    ```plsql
+                    begin
+                      lib_password_pkg.apex_change_my_password(
+                        p_current_password => :P12CUR,
+                        p_new_password     => :P12NEW,
+                        p_confirm_password => :P12CONF);
+                      :P12PW_MSG := 'Password changed via lib_password_pkg.';
+                      :P12CUR := null; :P12NEW := null; :P12CONF := null;
+                    exception
+                      when others then
+                        :P12PW_MSG := 'ERROR: ' || substr(sqlerrm, 1, 300);
+                    end;
+                    ```
+            }
+        )
+        action change-password-refresh (
+            action: refresh
+            execution {
+                sequence: 20
+                fireOnInit: false
+            }
+            affectedElements {
+                selectionType: items
+                items: [P12PW_MSG, P12CUR, P12NEW, P12CONF]
+            }
+        )
+    )
+
+    region mfa (
+        name: Multi-Factor Authentication
+        title: MFA (lib_mfa_pkg - TOTP)
+        type: staticContent
+        layout {
+            sequence: 40
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P12MFA_STATUS (
+        type: displayOnly
+        label {
+            label: Status
+        }
+        layout {
+            sequence: 10
+            region: @mfa
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
+    pageItem P12MFA_SECRET (
+        type: displayOnly
+        label {
+            label: TOTP secret (after Generate - add to an authenticator app)
+        }
+        layout {
+            sequence: 20
+            region: @mfa
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
     pageItem P12MFA_URI (
         type: displayOnly
         label {
@@ -423,99 +617,223 @@ page 12 (
         }
     )
 
-    pageItem P12MFA_SECRET (
-        type: displayOnly
-        label {
-            label: TOTP secret (after Generate - add to an authenticator app)
+    region mfa-qr (
+        name: MFA QR Code
+        type: dynamicContent
+        source {
+            language: plsql
+            plsqlFunctionBody:
+                ```plsql
+                begin
+                  if v('P12MFA_URI') is not null then
+                    htp.p('<div id="mfa-qr" style="margin: 12px 0;" data-uri="'
+                      || apex_escape.html_attribute(v('P12MFA_URI')) || '"></div>');
+                    htp.p('<script src="#APP_FILES#qrcode.min.js"></script>');
+                    htp.p('<script>(function(){var el=document.getElementById("mfa-qr");'
+                      || 'if(el&&el.getAttribute("data-uri")){'
+                      || 'new QRCode(el,{text:el.getAttribute("data-uri"),width:168,'
+                      || 'height:168,correctLevel:QRCode.CorrectLevel.M});}})();</script>');
+                  end if;
+                end;
+                ```
         }
         layout {
-            sequence: 20
-            region: @mfa
-            slot: regionBody
+            sequence: 42
+            slot: body
         }
         appearance {
-            template: @/optional-floating
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P12MFA_URI
         }
     )
 
-    pageItem P12MFA_STATUS (
-        type: displayOnly
-        label {
-            label: Status
+    region mfa-buttons (
+        name: MFA Buttons
+        type: staticContent
+        layout {
+            sequence: 45
+            slot: body
         }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button mfa-generate (
+        buttonName: MFA_GENERATE
+        label: Generate secret
         layout {
             sequence: 10
-            region: @mfa
-            slot: regionBody
+            region: @mfa-buttons
+            slot: next
         }
         appearance {
-            template: @/optional-floating
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
         }
     )
 
-    pageItem P12NEW (
-        type: password
-        label {
-            label: New password
-        }
+    button mfa-confirm (
+        buttonName: MFA_CONFIRM
+        label: Enable MFA
         layout {
             sequence: 20
-            region: @password
-            slot: regionBody
+            region: @mfa-buttons
+            slot: next
         }
         appearance {
-            template: @/optional-floating
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
         }
     )
 
-    pageItem P12PW_MSG (
-        type: displayOnly
-        label {
-            label: " "
+    dynamicAction da-mfa-generate (
+        name: Generate TOTP secret
+        execution {
+            sequence: 30
         }
-        layout {
+        when {
+            event: click
+            selectionType: button
+            button: @mfa-generate
+        }
+        action mfa-generate-run (
+            action: executeServerSideCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                plsqlCode:
+                    ```plsql
+                    begin
+                      :P12MFA_SECRET := lib_mfa_pkg.generate_secret(16);
+                      :P12MFA_URI := lib_mfa_pkg.format_key_uri(
+                        p_label_accountname => v('APP_USER'),
+                        p_label_issuer      => 'AI-DB-Insights',
+                        p_secret            => :P12MFA_SECRET,
+                        p_issuer            => 'AI-DB-Insights');
+                      :P12MFA_STATUS := 'Secret generated - scan the QR or type the key, then confirm with a code.';
+                    exception
+                      when others then
+                        :P12MFA_STATUS := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                    end;
+                    ```
+            }
+        )
+        action mfa-generate-refresh (
+            action: refresh
+            execution {
+                sequence: 20
+                fireOnInit: false
+            }
+            affectedElements {
+                selectionType: items
+                items: [P12MFA_STATUS, P12MFA_SECRET, P12MFA_URI]
+            }
+        )
+        action mfa-generate-refresh-qr (
+            action: refresh
+            execution {
+                sequence: 30
+                fireOnInit: false
+            }
+            affectedElements {
+                selectionType: region
+                region: @mfa-qr
+            }
+        )
+    )
+
+    dynamicAction da-mfa-confirm (
+        name: Enable MFA
+        execution {
             sequence: 40
-            region: @password
-            slot: regionBody
         }
-        appearance {
-            template: @/optional-floating
+        when {
+            event: click
+            selectionType: button
+            button: @mfa-confirm
         }
+        action mfa-confirm-run (
+            action: executeServerSideCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                itemsToSubmit: P12MFA_CODE
+                plsqlCode:
+                    ```plsql
+                    declare
+                      l_ok      number;
+                      l_auth_id number;
+                    begin
+                      l_ok := lib_mfa_pkg.validate_otp(:P12MFA_SECRET, to_number(:P12MFA_CODE));
+                      if l_ok = 1 then
+                        l_auth_id := lib_mfa_pkg.add_authenticator(to_number(v('G_USER_ID')), :P12MFA_SECRET);
+                        :P12MFA_STATUS := 'MFA enabled via lib_mfa_pkg.';
+                        :P12MFA_SECRET := null;
+                        :P12MFA_URI := null;
+                        :P12MFA_CODE := null;
+                      else
+                        :P12MFA_STATUS := 'Invalid code, MFA not enabled.';
+                      end if;
+                    exception
+                      when others then
+                        :P12MFA_STATUS := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                    end;
+                    ```
+            }
+        )
+        action mfa-confirm-refresh (
+            action: refresh
+            execution {
+                sequence: 20
+                fireOnInit: false
+            }
+            affectedElements {
+                selectionType: items
+                items: [P12MFA_STATUS, P12MFA_SECRET, P12MFA_URI, P12MFA_CODE]
+            }
+        )
+        action mfa-confirm-refresh-qr (
+            action: refresh
+            execution {
+                sequence: 30
+                fireOnInit: false
+            }
+            affectedElements {
+                selectionType: region
+                region: @mfa-qr
+            }
+        )
     )
 
-    pageItem P12SAVE_MSG (
-        type: displayOnly
-        label {
-            label: " "
-        }
+    region theme (
+        name: Theme Preference
+        title: Theme preference (lib_theme_pkg)
+        type: staticContent
         layout {
-            sequence: 40
-            region: @profile
-            slot: regionBody
+            sequence: 50
+            slot: body
+            startNewRow: true
         }
         appearance {
-            template: @/optional-floating
-        }
-    )
-
-    pageItem P12LOCALE (
-        type: selectList
-        label {
-            label: Locale
-        }
-        lov {
-            type: staticValues
-            staticValues: STATIC2:English;en,Hungarian;hu
-            displayExtraValues: true
-            displayNullValue: true
-        }
-        layout {
-            sequence: 35
-            region: @profile
-            slot: regionBody
-        }
-        appearance {
-            template: @/optional-floating
+            template: @/standard
+            templateOptions: #DEFAULT#
         }
     )
 
@@ -527,6 +845,8 @@ page 12 (
         lov {
             type: staticValues
             staticValues: STATIC2:Vita;Vita,Vapor;Vapor,Dark;Dark
+            displayExtraValues: true
+            displayNullValue: true
         }
         layout {
             sequence: 10
@@ -553,61 +873,15 @@ page 12 (
         }
     )
 
-    button change-password (
-        buttonName: CHANGE_PASSWORD
-        label: Change password
+    region theme-buttons (
+        name: Theme Buttons
+        type: staticContent
         layout {
-            sequence: 10
-            region: @password-buttons
-            slot: next
+            sequence: 55
+            slot: body
         }
         appearance {
-            buttonTemplate: @/text
-            hot: true
-            templateOptions: #DEFAULT#
-        }
-    )
-
-    button mfa-confirm (
-        buttonName: MFA_CONFIRM
-        label: Enable MFA
-        layout {
-            sequence: 20
-            region: @mfa-buttons
-            slot: next
-        }
-        appearance {
-            buttonTemplate: @/text
-            hot: true
-            templateOptions: #DEFAULT#
-        }
-    )
-
-    button mfa-generate (
-        buttonName: MFA_GENERATE
-        label: Generate secret
-        layout {
-            sequence: 10
-            region: @mfa-buttons
-            slot: next
-        }
-        appearance {
-            buttonTemplate: @/text
-            templateOptions: #DEFAULT#
-        }
-    )
-
-    button save-profile (
-        buttonName: SAVE_PROFILE
-        label: Save profile
-        layout {
-            sequence: 10
-            region: @profile-buttons
-            slot: next
-        }
-        appearance {
-            buttonTemplate: @/text
-            hot: true
+            template: @/buttons-container
             templateOptions: #DEFAULT#
         }
     )
@@ -625,235 +899,58 @@ page 12 (
             hot: true
             templateOptions: #DEFAULT#
         }
-    )
-
-    process do-change-password (
-        name: Change my password
-        type: executeCode
-        source {
-            plsqlCode:
-                ```plsql
-                begin
-                  lib_password_pkg.apex_change_my_password(
-                    p_current_password => :P12CUR,
-                    p_new_password     => :P12NEW,
-                    p_confirm_password => :P12CONF);
-                  :P12PW_MSG := 'Password changed via lib_password_pkg.';
-                  :P12CUR := null; :P12NEW := null; :P12CONF := null;
-                exception
-                  when others then
-                    :P12PW_MSG := 'ERROR: ' || substr(sqlerrm, 1, 300);
-                end;
-                ```
-        }
-        execution {
-            sequence: 20
-        }
-        advanced {
-            executionMappingIdentifier: 47110401000000000064
-        }
-        serverSideCondition {
-            type: requestIsContainedInValue
-            value: CHANGE_PASSWORD
+        behavior {
+            action: definedByDynamicAction
         }
     )
 
-    process do-mfa-confirm (
-        name: Enable MFA
-        type: executeCode
-        source {
-            plsqlCode:
-                ```plsql
-                declare
-                  l_ok      number;
-                  l_auth_id number;
-                begin
-                  l_ok := lib_mfa_pkg.validate_otp(:P12MFA_SECRET, to_number(:P12MFA_CODE));
-                  if l_ok = 1 then
-                    l_auth_id := lib_mfa_pkg.add_authenticator(to_number(v('G_USER_ID')), :P12MFA_SECRET);
-                    :P12MFA_STATUS := 'MFA enabled via lib_mfa_pkg.';
-                    :P12MFA_SECRET := null;
-                    :P12MFA_URI := null;
-                    :P12MFA_CODE := null;
-                  else
-                    :P12MFA_STATUS := 'Invalid code, MFA not enabled.';
-                  end if;
-                exception
-                  when others then
-                    :P12MFA_STATUS := 'ERROR: ' || substr(sqlerrm, 1, 200);
-                end;
-                ```
-        }
-        execution {
-            sequence: 40
-        }
-        advanced {
-            executionMappingIdentifier: 47110401000000000066
-        }
-        serverSideCondition {
-            type: requestIsContainedInValue
-            value: MFA_CONFIRM
-        }
-    )
-
-    region mfa-qr (
-        name: MFA QR Code
-        type: staticContent
-        source {
-            htmlCode: ```html
-<div id="mfa-qr" style="margin: 12px 0; min-height: 10px;" data-uri="&P12MFA_URI."></div>
-<script src="#APP_FILES#qrcode.min.js"></script>
-<script>
-(function () {
-  var el = document.getElementById('mfa-qr');
-  if (!el) { return; }
-  var uri = el.getAttribute('data-uri');
-  if (uri) {
-    new QRCode(el, { text: uri, width: 168, height: 168, correctLevel: QRCode.CorrectLevel.M });
-  }
-})();
-</script>
-```
-        }
-        layout {
-            sequence: 42
-            slot: body
-        }
-        serverSideCondition {
-            type: itemIsNotNull
-            item: P12MFA_URI
-        }
-    )
-
-    process do-mfa-generate (
-        name: Generate TOTP secret
-        type: executeCode
-        source {
-            plsqlCode:
-                ```plsql
-                begin
-                  :P12MFA_SECRET := lib_mfa_pkg.generate_secret(16);
-                  :P12MFA_URI := lib_mfa_pkg.format_key_uri(
-                    p_label_accountname => v('APP_USER'),
-                    p_label_issuer      => 'AI-DB-Insights',
-                    p_secret            => :P12MFA_SECRET,
-                    p_issuer            => 'AI-DB-Insights');
-                  :P12MFA_STATUS := 'Secret generated - scan the QR or type the key, then confirm with a code.';
-                exception
-                  when others then
-                    :P12MFA_STATUS := 'ERROR: ' || substr(sqlerrm, 1, 200);
-                end;
-                ```
-        }
-        execution {
-            sequence: 30
-        }
-        advanced {
-            executionMappingIdentifier: 47110401000000000065
-        }
-        serverSideCondition {
-            type: requestIsContainedInValue
-            value: MFA_GENERATE
-        }
-    )
-
-    process do-save-theme (
+    dynamicAction da-save-theme (
         name: Save theme preference
-        type: executeCode
-        source {
-            plsqlCode:
-                ```plsql
-                declare
-                  l_id number;
-                begin
-                  l_id := lib_theme_pkg.manage_user_theme(
-                    p_user_id  => to_number(v('G_USER_ID')),
-                    p_theme_id => 42,
-                    p_style    => :P12THEME,
-                    p_app_id   => :APP_ID );
-                  :P12THEME_MSG := 'Preference stored by lib_theme_pkg (id=' || l_id || ').';
-                exception
-                  when others then
-                    :P12THEME_MSG := 'ERROR: ' || substr(sqlerrm, 1, 200);
-                end;
-                ```
-        }
         execution {
             sequence: 50
         }
-        advanced {
-            executionMappingIdentifier: 47110401000000000067
+        when {
+            event: click
+            selectionType: button
+            button: @save-theme
         }
-        serverSideCondition {
-            type: requestIsContainedInValue
-            value: SAVE_THEME
-        }
-    )
-
-    process load-profile (
-        name: Load my profile
-        type: executeCode
-        source {
-            plsqlCode:
-                ```plsql
-                declare
-                  l_uid number;
-                begin
-                  -- G_USER_ID is set by ai_post_auth at login; fall back to a lookup so the
-                  -- page also works when the post-auth hook was skipped (e.g. dev).
-                  if v('G_USER_ID') is null then
+        action save-theme-run (
+            action: executeServerSideCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                itemsToSubmit: P12THEME
+                plsqlCode:
+                    ```plsql
+                    declare
+                      l_id number;
                     begin
-                      select id into l_uid from lib_users
-                       where email_address = lower(v('APP_USER'));
-                      apex_util.set_session_state('G_USER_ID', to_char(l_uid), p_commit => false);
-                    exception when others then null;
+                      l_id := lib_theme_pkg.manage_user_theme(
+                        p_user_id  => to_number(v('G_USER_ID')),
+                        p_theme_id => 42,
+                        p_style    => :P12THEME,
+                        p_app_id   => :APP_ID );
+                      :P12THEME_MSG := 'Preference stored by lib_theme_pkg (id=' || l_id || ').';
+                    exception
+                      when others then
+                        :P12THEME_MSG := 'ERROR: ' || substr(sqlerrm, 1, 200);
                     end;
-                  end if;
-                  lib_profile_pkg.apex_load_my_profile('P12');
-                  if v('P12MFA_SECRET') is null then
-                    :P12MFA_STATUS := lib_mfa_pkg.check_mfa_status(to_number(v('G_USER_ID')));
-                  end if;
-                  :P12THEME := lib_theme_pkg.get_user_theme(to_number(v('G_USER_ID')), :APP_ID);
-                exception
-                  when others then null;
-                end;
-                ```
-        }
-        execution {
-            sequence: 10
-            point: beforeHeader
-        }
-        advanced {
-            executionMappingIdentifier: 47110401000000000061
-        }
-    )
-
-    process save-profile (
-        name: Save my profile
-        type: executeCode
-        source {
-            plsqlCode:
-                ```plsql
-                begin
-                  lib_profile_pkg.apex_save_my_profile('P12');
-                  :P12SAVE_MSG := 'Profile saved via lib_profile_pkg.';
-                exception
-                  when others then
-                    :P12SAVE_MSG := 'ERROR: ' || substr(sqlerrm, 1, 200);
-                end;
-                ```
-        }
-        execution {
-            sequence: 10
-        }
-        advanced {
-            executionMappingIdentifier: 47110401000000000062
-        }
-        serverSideCondition {
-            type: requestIsContainedInValue
-            value: SAVE_PROFILE
-        }
+                    ```
+            }
+        )
+        action save-theme-refresh (
+            action: refresh
+            execution {
+                sequence: 20
+                fireOnInit: false
+            }
+            affectedElements {
+                selectionType: items
+                items: [P12THEME_MSG]
+            }
+        )
     )
 
 )
-
