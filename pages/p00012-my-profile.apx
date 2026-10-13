@@ -665,11 +665,12 @@ page 12 (
             plsqlCode:
                 ```plsql
                 declare
-                  l_ok number;
+                  l_ok      number;
+                  l_auth_id number;
                 begin
                   l_ok := lib_mfa_pkg.validate_otp(:P12MFA_SECRET, to_number(:P12MFA_CODE));
                   if l_ok = 1 then
-                    lib_mfa_pkg.add_authenticator(to_number(v('G_USER_ID')), :P12MFA_SECRET);
+                    l_auth_id := lib_mfa_pkg.add_authenticator(to_number(v('G_USER_ID')), :P12MFA_SECRET);
                     :P12MFA_STATUS := 'MFA enabled via lib_mfa_pkg.';
                     :P12MFA_SECRET := null;
                     :P12MFA_URI := null;
