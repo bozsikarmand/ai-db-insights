@@ -393,6 +393,21 @@ page 12 (
         }
     )
 
+    pageItem P12MFA_URI (
+        type: displayOnly
+        label {
+            label: Key URI (otpauth)
+        }
+        layout {
+            sequence: 22
+            region: @mfa
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
     pageItem P12MFA_CODE (
         type: textField
         label {
@@ -657,6 +672,7 @@ page 12 (
                     lib_mfa_pkg.add_authenticator(to_number(v('G_USER_ID')), :P12MFA_SECRET);
                     :P12MFA_STATUS := 'MFA enabled via lib_mfa_pkg.';
                     :P12MFA_SECRET := null;
+                    :P12MFA_URI := null;
                     :P12MFA_CODE := null;
                   else
                     :P12MFA_STATUS := 'Invalid code, MFA not enabled.';
@@ -679,6 +695,35 @@ page 12 (
         }
     )
 
+    region mfa-qr (
+        name: MFA QR Code
+        type: staticContent
+        source {
+            htmlCode: ```html
+<div id="mfa-qr" style="margin: 12px 0; min-height: 10px;" data-uri="&P12MFA_URI."></div>
+<script src="#APP_FILES#qrcode.min.js"></script>
+<script>
+(function () {
+  var el = document.getElementById('mfa-qr');
+  if (!el) { return; }
+  var uri = el.getAttribute('data-uri');
+  if (uri) {
+    new QRCode(el, { text: uri, width: 168, height: 168, correctLevel: QRCode.CorrectLevel.M });
+  }
+})();
+</script>
+```
+        }
+        layout {
+            sequence: 42
+            slot: body
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P12MFA_URI
+        }
+    )
+
     process do-mfa-generate (
         name: Generate TOTP secret
         type: executeCode
@@ -687,7 +732,12 @@ page 12 (
                 ```plsql
                 begin
                   :P12MFA_SECRET := lib_mfa_pkg.generate_secret(16);
-                  :P12MFA_STATUS := 'Secret generated - confirm with a code to enable.';
+                  :P12MFA_URI := lib_mfa_pkg.format_key_uri(
+                    p_label_accountname => v('APP_USER'),
+                    p_label_issuer      => 'AI-DB-Insights',
+                    p_secret            => :P12MFA_SECRET,
+                    p_issuer            => 'AI-DB-Insights');
+                  :P12MFA_STATUS := 'Secret generated - scan the QR or type the key, then confirm with a code.';
                 exception
                   when others then
                     :P12MFA_STATUS := 'ERROR: ' || substr(sqlerrm, 1, 200);
@@ -760,6 +810,7 @@ page 12 (
                   end if;
                   lib_profile_pkg.apex_load_my_profile('P12');
                   :P12MFA_STATUS := lib_mfa_pkg.check_mfa_status(to_number(v('G_USER_ID')));
+                  :P12MFA_URI := null;
                   :P12THEME := lib_theme_pkg.get_user_theme(to_number(v('G_USER_ID')), :APP_ID);
                 exception
                   when others then null;
