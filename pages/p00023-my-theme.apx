@@ -209,16 +209,11 @@ apex.server.process("SAVE_THEME_CB", {
             apex.message.alert("Theme save failed: " + data.error);
             return;
         }
-        // saved server-side; reload to render the new theme style.
-        // Remove the unsaved-changes beforeunload guard; fall back to the
-        // one-shot ignore if the unbind is unavailable in this build.
-        try {
-            apex.page.cancelWarnOnUnsavedChanges();
-        } catch (e1) {
-            try { apex.page.ignoreWarnOnUnsavedChanges(true); } catch (e2) {}
-        }
-        console.log("reloading with new theme style");
-        location.reload();
+        // saved server-side. A plain APEX submit re-renders the page (theme
+        // applies) AND makes the selected value the page baseline, so the
+        // unsaved-changes beforeunload guard cannot fire at all.
+        console.log("submitting to render the new theme style");
+        apex.page.submit({ request: "X" });
     },
     error: function(jqXHR, textStatus, errorThrown) {
         console.log("SAVE_THEME_CB error:", jqXHR.responseText);
