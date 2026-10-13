@@ -809,8 +809,9 @@ page 12 (
                     end;
                   end if;
                   lib_profile_pkg.apex_load_my_profile('P12');
-                  :P12MFA_STATUS := lib_mfa_pkg.check_mfa_status(to_number(v('G_USER_ID')));
-                  :P12MFA_URI := null;
+                  if v('P12MFA_SECRET') is null then
+                    :P12MFA_STATUS := lib_mfa_pkg.check_mfa_status(to_number(v('G_USER_ID')));
+                  end if;
                   :P12THEME := lib_theme_pkg.get_user_theme(to_number(v('G_USER_ID')), :APP_ID);
                 exception
                   when others then null;
