@@ -646,15 +646,16 @@ page 12 (
         source {
             plsqlCode:
                 ```plsql
+                declare
+                  l_uid number;
                 begin
                   -- G_USER_ID is set by ai_post_auth at login; fall back to a lookup so the
                   -- page also works when the post-auth hook was skipped (e.g. dev).
                   if v('G_USER_ID') is null then
                     begin
-                      apex_util.set_session_state('G_USER_ID',
-                        (select to_char(id) from lib_users
-                          where email_address = lower(apex_authentication.get_user)),
-                        p_commit => false);
+                      select id into l_uid from lib_users
+                       where email_address = lower(v('APP_USER'));
+                      apex_util.set_session_state('G_USER_ID', to_char(l_uid), p_commit => false);
                     exception when others then null;
                     end;
                   end if;
