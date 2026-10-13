@@ -1,0 +1,64 @@
+list my-profile-tools (
+    name: My Profile Tools
+
+    entry profile-data (
+        label: Profile data
+        icon {
+            imageIconCssClasses: fa-id-card
+        }
+        layout {
+            sequence: 10
+        }
+        link {
+            target: {
+                page: 20
+            }
+        }
+    )
+
+    entry password (
+        label: Password
+        icon {
+            imageIconCssClasses: fa-key
+        }
+        layout {
+            sequence: 20
+        }
+        link {
+            target: {
+                page: 21
+            }
+        }
+    )
+
+    entry mfa (
+        label: Multi-factor auth
+        icon {
+            imageIconCssClasses: fa-mobile
+        }
+        layout {
+            sequence: 30
+        }
+        link {
+            target: {
+                page: 22
+            }
+        }
+    )
+
+    entry theme (
+        label: Theme preference
+        icon {
+            imageIconCssClasses: fa-paint-brush
+        }
+        layout {
+            sequence: 40
+        }
+        link {
+            target: {
+                page: 23
+            }
+        }
+    )
+
+)

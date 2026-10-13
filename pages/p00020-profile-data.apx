@@ -1,0 +1,389 @@
+page 20 (
+    name: Profile Data
+    alias: PROFILE-DATA
+    title: Profile Data
+    security {
+        authentication: required
+        pageAccessProtection: unrestricted
+    }
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+
+    region back-buttons (
+        name: Back
+        type: staticContent
+        layout {
+            sequence: 5
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button back (
+        buttonName: BACK_PROFILE
+        label: "< My Profile"
+        layout {
+            sequence: 10
+            region: @back-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: redirectThisApp
+            target: {
+                page: 12
+            }
+        }
+    )
+
+    region profile (
+        name: Profile
+        title: Profile (lib_profile_pkg)
+        type: staticContent
+        layout {
+            sequence: 10
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P20ID (
+        type: hidden
+        layout {
+            sequence: 5
+            region: @profile
+            slot: regionBody
+        }
+    )
+
+    pageItem P20EMAIL_ADDRESS (
+        type: displayOnly
+        label {
+            label: Email
+        }
+        layout {
+            sequence: 10
+            region: @profile
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
+    pageItem P20DISPLAY_EMAIL_ADDRESS (
+        type: displayOnly
+        label {
+            label: Display email
+        }
+        layout {
+            sequence: 15
+            region: @profile
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
+    pageItem P20FIRST_NAME (
+        type: textField
+        label {
+            label: First name
+        }
+        layout {
+            sequence: 20
+            region: @profile
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
+    pageItem P20MIDDLE_NAME (
+        type: textField
+        label {
+            label: Middle name
+        }
+        layout {
+            sequence: 25
+            region: @profile
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
+    pageItem P20LAST_NAME (
+        type: textField
+        label {
+            label: Last name
+        }
+        layout {
+            sequence: 30
+            region: @profile
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
+    pageItem P20LOCALE (
+        type: selectList
+        label {
+            label: Locale
+        }
+        lov {
+            type: staticValues
+            staticValues: STATIC2:English;en,Hungarian;hu
+            displayExtraValues: true
+            displayNullValue: true
+        }
+        layout {
+            sequence: 35
+            region: @profile
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
+    pageItem P20SAVE_MSG (
+        type: displayOnly
+        label {
+            label: " "
+        }
+        layout {
+            sequence: 40
+            region: @profile
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
+    region profile-buttons (
+        name: Profile Buttons
+        type: staticContent
+        layout {
+            sequence: 15
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button save-profile (
+        buttonName: SAVE_PROFILE
+        label: Save profile
+        layout {
+            sequence: 10
+            region: @profile-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+        }
+    )
+
+    dynamicAction da-save-profile (
+        name: Save profile
+        execution {
+            sequence: 10
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @save-profile
+        }
+        action save-profile-run (
+            action: executeServerSideCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                itemsToSubmit: P20FIRST_NAME,P20MIDDLE_NAME,P20LAST_NAME,P20LOCALE
+                plsqlCode:
+                    ```plsql
+                    begin
+                      lib_profile_pkg.apex_save_my_profile('P20');
+                      :P20SAVE_MSG := 'Profile saved via lib_profile_pkg.';
+                    exception
+                      when others then
+                        :P20SAVE_MSG := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                    end;
+                    ```
+            }
+        )
+        action save-profile-refresh (
+            action: refresh
+            execution {
+                sequence: 20
+                fireOnInit: false
+            }
+            affectedElements {
+                selectionType: items
+                items: [P20SAVE_MSG]
+            }
+        )
+    )
+
+    region my-session (
+        name: My LIB Session
+        title: Session (lib_session_pkg + lib_session)
+        type: interactiveReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select authenticated_at,
+                       ip_address,
+                       browser_name,
+                       os_name,
+                       city,
+                       country,
+                       mfa_verified
+                  from lib_session
+                 where apex_session_id = :APP_SESSION
+                 order by authenticated_at desc
+                ```
+        }
+        layout {
+            sequence: 20
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/interactive-report
+            templateOptions: #DEFAULT#
+        }
+        pagination {
+            type: rowRangesXToY
+        }
+        actionsMenu {
+            subscription: false
+        }
+        advanced {
+            savedReportMappingIdentifier: 47110401000000000063
+        }
+
+        column AUTHENTICATED_AT (
+            type: plainText
+            heading {
+                heading: Authenticated
+            }
+            layout {
+                sequence: 10
+            }
+            source {
+                dataType: date
+            }
+        )
+
+        column IP_ADDRESS (
+            type: plainText
+            heading {
+                heading: IP
+            }
+            layout {
+                sequence: 20
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column BROWSER_NAME (
+            type: plainText
+            heading {
+                heading: Browser
+            }
+            layout {
+                sequence: 30
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column OS_NAME (
+            type: plainText
+            heading {
+                heading: OS
+            }
+            layout {
+                sequence: 40
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column CITY (
+            type: plainText
+            heading {
+                heading: City
+            }
+            layout {
+                sequence: 50
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column COUNTRY (
+            type: plainText
+            heading {
+                heading: Country
+            }
+            layout {
+                sequence: 60
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column MFA_VERIFIED (
+            type: plainText
+            heading {
+                heading: MFA
+            }
+            layout {
+                sequence: 70
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+    )
+
+)

@@ -18,6 +18,25 @@ list navigation-bar (
         }
     )
 
+    entry my-profile (
+        label: My Profile
+        icon {
+            imageIconCssClasses: fa-user-circle
+        }
+        layout {
+            sequence: 10
+            parentEntry: @app-user
+        }
+        link {
+            target: {
+                page: 12
+            }
+        }
+        serverSideCondition {
+            type: userIsAuthenticated
+        }
+    )
+
     entry app-user (
         label: &APP_USER.
         icon {

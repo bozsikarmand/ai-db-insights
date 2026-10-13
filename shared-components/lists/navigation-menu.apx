@@ -136,20 +136,6 @@ list navigation-menu (
         }
     )
 
-    entry my-profile (
-        label: My Profile
-        icon {
-            imageIconCssClasses: fa-user
-        }
-        layout {
-            sequence: 110
-        }
-        link {
-            target: {
-                page: 12
-            }
-        }
-    )
 
     entry outbound-mail (
         label: Outbound Mail
