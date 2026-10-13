@@ -289,6 +289,9 @@ page 12 (
             region: @password
             slot: regionBody
         }
+        appearance {
+            template: @/optional-floating
+        }
     )
 
     pageItem P12CUR (
@@ -300,6 +303,9 @@ page 12 (
             sequence: 10
             region: @password
             slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
         }
     )
 
@@ -322,6 +328,9 @@ page 12 (
             region: @profile
             slot: regionBody
         }
+        appearance {
+            template: @/optional-floating
+        }
     )
 
     pageItem P12DISPLAY_EMAIL_ADDRESS (
@@ -333,6 +342,9 @@ page 12 (
             sequence: 15
             region: @profile
             slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
         }
     )
 
@@ -346,6 +358,9 @@ page 12 (
             region: @profile
             slot: regionBody
         }
+        appearance {
+            template: @/optional-floating
+        }
     )
 
     pageItem P12MIDDLE_NAME (
@@ -357,6 +372,9 @@ page 12 (
             sequence: 25
             region: @profile
             slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
         }
     )
 
@@ -370,6 +388,9 @@ page 12 (
             region: @profile
             slot: regionBody
         }
+        appearance {
+            template: @/optional-floating
+        }
     )
 
     pageItem P12MFA_CODE (
@@ -381,6 +402,9 @@ page 12 (
             sequence: 30
             region: @mfa
             slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
         }
     )
 
@@ -394,6 +418,9 @@ page 12 (
             region: @mfa
             slot: regionBody
         }
+        appearance {
+            template: @/optional-floating
+        }
     )
 
     pageItem P12MFA_STATUS (
@@ -405,6 +432,9 @@ page 12 (
             sequence: 10
             region: @mfa
             slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
         }
     )
 
@@ -418,6 +448,9 @@ page 12 (
             region: @password
             slot: regionBody
         }
+        appearance {
+            template: @/optional-floating
+        }
     )
 
     pageItem P12PW_MSG (
@@ -430,6 +463,9 @@ page 12 (
             region: @password
             slot: regionBody
         }
+        appearance {
+            template: @/optional-floating
+        }
     )
 
     pageItem P12SAVE_MSG (
@@ -441,6 +477,9 @@ page 12 (
             sequence: 40
             region: @profile
             slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
         }
     )
 
@@ -460,6 +499,9 @@ page 12 (
             region: @profile
             slot: regionBody
         }
+        appearance {
+            template: @/optional-floating
+        }
     )
 
     pageItem P12THEME (
@@ -476,6 +518,9 @@ page 12 (
             region: @theme
             slot: regionBody
         }
+        appearance {
+            template: @/optional-floating
+        }
     )
 
     pageItem P12THEME_MSG (
@@ -487,6 +532,9 @@ page 12 (
             sequence: 20
             region: @theme
             slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
         }
     )
 

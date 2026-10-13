@@ -201,6 +201,9 @@ page 10 (
             region: @altcha
             slot: regionBody
         }
+        appearance {
+            template: @/optional-floating
+        }
     )
 
     pageItem P10_ALT_RESULT (
@@ -212,6 +215,9 @@ page 10 (
             sequence: 20
             region: @altcha
             slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
         }
     )
 
@@ -225,6 +231,9 @@ page 10 (
             region: @breach
             slot: regionBody
         }
+        appearance {
+            template: @/optional-floating
+        }
     )
 
     pageItem P10_BREACH_RESULT (
@@ -236,6 +245,9 @@ page 10 (
             sequence: 20
             region: @breach
             slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
         }
     )
 
@@ -249,6 +261,9 @@ page 10 (
             region: @crypt
             slot: regionBody
         }
+        appearance {
+            template: @/optional-floating
+        }
     )
 
     pageItem P10_ENC (
@@ -260,6 +275,9 @@ page 10 (
             sequence: 30
             region: @crypt
             slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
         }
     )
 
@@ -273,6 +291,9 @@ page 10 (
             region: @generator
             slot: regionBody
         }
+        appearance {
+            template: @/optional-floating
+        }
     )
 
     pageItem P10_HASH (
@@ -284,6 +305,9 @@ page 10 (
             sequence: 20
             region: @hasher
             slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
         }
     )
 
@@ -297,6 +321,9 @@ page 10 (
             region: @crypt
             slot: regionBody
         }
+        appearance {
+            template: @/optional-floating
+        }
     )
 
     pageItem P10_LENGTH (
@@ -308,6 +335,9 @@ page 10 (
             sequence: 10
             region: @generator
             slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
         }
     )
 
@@ -321,6 +351,9 @@ page 10 (
             region: @hasher
             slot: regionBody
         }
+        appearance {
+            template: @/optional-floating
+        }
     )
 
     pageItem P10_SECRET (
@@ -332,6 +365,9 @@ page 10 (
             sequence: 10
             region: @crypt
             slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
         }
     )
 
@@ -345,6 +381,9 @@ page 10 (
             region: @verifier
             slot: regionBody
         }
+        appearance {
+            template: @/optional-floating
+        }
     )
 
     pageItem P10_VHASH (
@@ -357,6 +396,9 @@ page 10 (
             region: @verifier
             slot: regionBody
         }
+        appearance {
+            template: @/optional-floating
+        }
     )
 
     pageItem P10_VPASS (
@@ -368,6 +410,9 @@ page 10 (
             sequence: 10
             region: @verifier
             slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
         }
     )
 

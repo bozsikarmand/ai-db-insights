@@ -512,6 +512,9 @@ page 13 (
             region: @grant
             slot: regionBody
         }
+        appearance {
+            template: @/optional-floating
+        }
     )
 
     pageItem P13_ROLE_ID (
@@ -533,6 +536,9 @@ page 13 (
             region: @grant
             slot: regionBody
         }
+        appearance {
+            template: @/optional-floating
+        }
     )
 
     pageItem P13_SET_KEY (
@@ -544,6 +550,9 @@ page 13 (
             sequence: 10
             region: @set-setting
             slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
         }
     )
 
@@ -557,6 +566,9 @@ page 13 (
             region: @set-setting
             slot: regionBody
         }
+        appearance {
+            template: @/optional-floating
+        }
     )
 
     pageItem P13_SET_VALUE (
@@ -568,6 +580,9 @@ page 13 (
             sequence: 20
             region: @set-setting
             slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
         }
     )
 
@@ -589,6 +604,9 @@ page 13 (
             sequence: 10
             region: @grant
             slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
         }
     )
 

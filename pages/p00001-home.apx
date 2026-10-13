@@ -337,6 +337,9 @@ page 1 (
             region: @email-report
             slot: regionBody
         }
+        appearance {
+            template: @/optional-floating
+        }
     )
 
     pageItem P1_REPORT_TO (
@@ -348,6 +351,9 @@ page 1 (
             sequence: 10
             region: @email-report
             slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
         }
     )
 

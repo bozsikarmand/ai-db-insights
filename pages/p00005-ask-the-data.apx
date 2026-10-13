@@ -311,6 +311,9 @@ page 5 (
             region: @ask
             slot: regionBody
         }
+        appearance {
+            template: @/optional-floating
+        }
     )
 
     pageItem P5_SOURCE (
