@@ -341,20 +341,56 @@ commit;
             content: ```
 create or replace procedure ai_post_auth is
   l_user_id number;
+  l_ok      boolean;
 begin
   select id into l_user_id from lib_users
-   where email_address = lower(apex_authentication.get_user);
+   where email_address = lower(v('APP_USER'));
   -- Global user id item used by lib_profile_pkg and friends
   apex_util.set_session_state('G_USER_ID', to_char(l_user_id), p_commit => false);
   -- LIB session record: idempotent on apex_session_id; powers lib_rbac_pkg
   -- current_* lookups and lib_log_pkg session events.
-  lib_authentication_pkg.post_authentication(
+  l_ok := lib_authentication_pkg.post_authentication(
     p_user_id         => l_user_id,
     p_ip_address      => owa_util.get_cgi_env('REMOTE_ADDR'),
     p_user_agent      => owa_util.get_cgi_env('HTTP_USER_AGENT'),
     p_apex_session_id => to_number(v('APP_SESSION')));
 exception
   when others then null;
+end;
+/
+```
+        }
+    )
+    installScript auth-debug-wrapper (
+        execution {
+            sequence: 55
+        }
+        script {
+            content: ```
+create or replace function ai_auth_debug(p_username varchar2, p_password varchar2) return boolean is
+  pragma autonomous_transaction;
+  l_ok boolean;
+  l_result varchar2(20);
+begin
+  l_ok := lib_authentication_pkg.authenticate(p_username, p_password);
+  l_result := case when l_ok then 'TRUE' else 'FALSE' end;
+  insert into query_log (question, sql_text, result_source, row_count, asked_by)
+  values ('AUTH_DEBUG', 'user=[' || p_username || '] result=' || l_result,
+          'debug', 0, 'debug');
+  commit;
+  return l_ok;
+exception
+  when others then
+    declare
+      l_code number := sqlcode;
+      l_msg  varchar2(300) := substr(sqlerrm, 1, 300);
+    begin
+      insert into query_log (question, sql_text, result_source, row_count, asked_by)
+      values ('AUTH_DEBUG_ERROR', l_code || ' ' || l_msg,
+              'debug', 0, 'debug');
+      commit;
+    end;
+    return false;
 end;
 /
 ```

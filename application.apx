@@ -48,7 +48,7 @@ app AI-DB-INSIGHTS (
     }
     runtime {
         allowFeedback: true
-        compatibilityMode: 24.2
+        compatibilityMode: 26.1
     }
     advanced {
         modernizeApp: true
