@@ -1,0 +1,270 @@
+page 19 (
+    name: Proof of Work
+    alias: PROOF-OF-WORK
+    title: Proof of Work
+    security {
+        authentication: required
+        pageAccessProtection: unrestricted
+    }
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+
+    region back-buttons (
+        name: Back
+        type: staticContent
+        layout {
+            sequence: 5
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button back (
+        buttonName: BACK_LAB
+        label: "< Security Lab"
+        layout {
+            sequence: 10
+            region: @back-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: redirectThisApp
+            target: {
+                page: 10
+            }
+        }
+    )
+
+    region altcha (
+        name: Proof of Work
+        title: Proof-of-work CAPTCHA demo (lib_altcha_pkg)
+        type: staticContent
+        layout {
+            sequence: 10
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P19_ALT_CHALLENGE (
+        type: displayOnly
+        label {
+            label: Challenge (algorithm, challenge hash prefix, salt, signature)
+        }
+        layout {
+            sequence: 10
+            region: @altcha
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
+    pageItem P19_ALT_RESULT (
+        type: displayOnly
+        label {
+            label: Result
+        }
+        layout {
+            sequence: 20
+            region: @altcha
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
+    region altcha-buttons (
+        name: Altcha Buttons
+        type: staticContent
+        layout {
+            sequence: 15
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button altcha-create (
+        buttonName: ALTCHA_CREATE
+        label: Create challenge
+        layout {
+            sequence: 10
+            region: @altcha-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+        }
+    )
+
+    button altcha-solve (
+        buttonName: ALTCHA_SOLVE
+        label: Solve PoW + verify
+        layout {
+            sequence: 20
+            region: @altcha-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+        }
+    )
+
+    dynamicAction da-altcha-create (
+        name: Create altcha challenge
+        execution {
+            sequence: 10
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @altcha-create
+        }
+        action altcha-create-run (
+            action: executeServerSideCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                plsqlCode:
+                    ```plsql
+                    begin
+                      :P19_ALT_CHALLENGE := lib_altcha_pkg.create_challenge_json(
+                        p_secret => 'REDACTED_ALTCHA_HMAC_KEY',
+                        p_max_number => 100000,
+                        p_expiry_secs => 600 );
+                      :P19_ALT_RESULT := 'Challenge created - solve it (in production the browser JS does the work).';
+                    exception
+                      when others then
+                        :P19_ALT_RESULT := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                    end;
+                    ```
+            }
+        )
+        action altcha-create-refresh (
+            action: refresh
+            execution {
+                sequence: 20
+                fireOnInit: false
+            }
+            affectedElements {
+                selectionType: items
+                items: [P19_ALT_CHALLENGE, P19_ALT_RESULT]
+            }
+        )
+    )
+
+    dynamicAction da-altcha-solve (
+        name: Solve and verify altcha
+        execution {
+            sequence: 20
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @altcha-solve
+        }
+        action altcha-solve-run (
+            action: executeServerSideCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                plsqlCode:
+                    ```plsql
+                    declare
+                      l_alg  varchar2(20);
+                      l_chal varchar2(80);
+                      l_salt varchar2(400);
+                      l_sig  varchar2(400);
+                      l_max  number;
+                      l_num  number := 0;
+                      l_hex  varchar2(64);
+                      l_ok   boolean := false;
+                      l_t0   number := dbms_utility.get_time;
+                      l_payload clob;
+                      l_payload_b64 varchar2(2000);
+                    begin
+                      apex_json.parse(:P19_ALT_CHALLENGE);
+                      l_alg  := apex_json.get_varchar2('algorithm');
+                      l_chal := apex_json.get_varchar2('challenge');
+                      l_salt := apex_json.get_varchar2('salt');
+                      l_sig  := apex_json.get_varchar2('signature');
+                      l_max  := apex_json.get_number('maxnumber');
+                      while l_num <= l_max loop
+                        l_hex := lower(rawtohex(dbms_crypto.hash(utl_raw.cast_to_raw(l_salt || l_num), dbms_crypto.hash_sh256)));
+                        if substr(l_hex, 1, length(l_chal)) = l_chal then
+                          l_ok := true;
+                          exit;
+                        end if;
+                        l_num := l_num + 1;
+                      end loop;
+                      if not l_ok then
+                        :P19_ALT_RESULT := 'No solution found under maxnumber - try a new challenge.';
+                        return;
+                      end if;
+                      l_payload := '{"algorithm":"' || l_alg || '","challenge":"' || l_chal
+                        || '","maxnumber":' || l_max || ',"salt":"' || l_salt
+                        || '","signature":"' || l_sig || '","number":' || l_num || '}';
+                      l_payload_b64 := apex_web_service.blob2clobbase64(to_blob(utl_raw.cast_to_raw(l_payload)));
+                      if lib_altcha_pkg.verify_solution(l_payload_b64, 'REDACTED_ALTCHA_HMAC_KEY') then
+                        :P19_ALT_RESULT := 'PoW solved at ' || l_num || ' in '
+                          || ((dbms_utility.get_time - l_t0) * 10) || ' ms - verify OK via lib_altcha_pkg.';
+                      else
+                        :P19_ALT_RESULT := 'Solved at ' || l_num || ' but verify FAILED.';
+                      end if;
+                      lib_log_pkg.log_user_events(
+                        p_session_id => :APP_SESSION,
+                        p_page       => 'security-lab',
+                        p_action     => 'ALTCHA_SOLVED',
+                        p_details    => 'number=' || l_num );
+                    exception
+                      when others then
+                        :P19_ALT_RESULT := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                    end;
+                    ```
+            }
+        )
+        action altcha-solve-refresh (
+            action: refresh
+            execution {
+                sequence: 20
+                fireOnInit: false
+            }
+            affectedElements {
+                selectionType: items
+                items: [P19_ALT_RESULT]
+            }
+        )
+    )
+
+)

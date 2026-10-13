@@ -1,0 +1,175 @@
+page 18 (
+    name: Breach Check
+    alias: BREACH-CHECK
+    title: Breach Check
+    security {
+        authentication: required
+        pageAccessProtection: unrestricted
+    }
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+
+    region back-buttons (
+        name: Back
+        type: staticContent
+        layout {
+            sequence: 5
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button back (
+        buttonName: BACK_LAB
+        label: "< Security Lab"
+        layout {
+            sequence: 10
+            region: @back-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: redirectThisApp
+            target: {
+                page: 10
+            }
+        }
+    )
+
+    region breach (
+        name: Breach Check
+        title: Breach check (lib_hibp_pkg - Have I Been Pwned, k-anonymity)
+        type: staticContent
+        layout {
+            sequence: 10
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P18_BREACH_PW (
+        type: password
+        label {
+            label: Password to check (only the first 5 chars of its SHA-1 leave the database)
+        }
+        layout {
+            sequence: 10
+            region: @breach
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
+    pageItem P18_BREACH_RESULT (
+        type: displayOnly
+        label {
+            label: Result
+        }
+        layout {
+            sequence: 20
+            region: @breach
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
+    region breach-buttons (
+        name: Breach Buttons
+        type: staticContent
+        layout {
+            sequence: 15
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button breach-button (
+        buttonName: CHECK_BREACH
+        label: Check breach count
+        layout {
+            sequence: 10
+            region: @breach-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+        }
+    )
+
+    dynamicAction da-breach (
+        name: Check password against HIBP
+        execution {
+            sequence: 10
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @breach-button
+        }
+        action breach-run (
+            action: executeServerSideCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                itemsToSubmit: P18_BREACH_PW
+                plsqlCode:
+                    ```plsql
+                    declare
+                      l_count number;
+                    begin
+                      l_count := lib_hibp_pkg.get_password_breach_count(:P18_BREACH_PW);
+                      :P18_BREACH_RESULT := case
+                        when l_count > 0 then 'FOUND: ' || l_count || ' known breaches (k-anonymity range query).'
+                        else 'Not found in known breaches.' end;
+                      lib_log_pkg.log_user_events(
+                        p_session_id => :APP_SESSION,
+                        p_page       => 'security-lab',
+                        p_action     => 'HIBP_CHECK',
+                        p_details    => 'found=' || l_count );
+                    exception
+                      when others then
+                        :P18_BREACH_RESULT := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                    end;
+                    ```
+            }
+        )
+        action breach-refresh (
+            action: refresh
+            execution {
+                sequence: 20
+                fireOnInit: false
+            }
+            affectedElements {
+                selectionType: items
+                items: [P18_BREACH_RESULT]
+            }
+        )
+    )
+
+)

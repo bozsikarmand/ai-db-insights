@@ -1,0 +1,265 @@
+page 17 (
+    name: Encryption
+    alias: ENCRYPTION
+    title: Encryption
+    security {
+        authentication: required
+        pageAccessProtection: unrestricted
+    }
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+
+    region back-buttons (
+        name: Back
+        type: staticContent
+        layout {
+            sequence: 5
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button back (
+        buttonName: BACK_LAB
+        label: "< Security Lab"
+        layout {
+            sequence: 10
+            region: @back-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: redirectThisApp
+            target: {
+                page: 10
+            }
+        }
+    )
+
+    region crypt (
+        name: Encrypt and Decrypt
+        title: Encrypt / Decrypt (lib_crypto_pkg.encrypt + decrypt)
+        type: staticContent
+        layout {
+            sequence: 10
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P17_SECRET (
+        type: textField
+        label {
+            label: Secret text
+        }
+        layout {
+            sequence: 10
+            region: @crypt
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
+    pageItem P17_KEY (
+        type: password
+        label {
+            label: Key
+        }
+        layout {
+            sequence: 20
+            region: @crypt
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
+    pageItem P17_ENC (
+        type: displayOnly
+        label {
+            label: Encrypted (use it for decrypt)
+        }
+        layout {
+            sequence: 30
+            region: @crypt
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
+    pageItem P17_DEC (
+        type: displayOnly
+        label {
+            label: Decrypted back
+        }
+        layout {
+            sequence: 40
+            region: @crypt
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
+    region crypt-buttons (
+        name: Crypt Buttons
+        type: staticContent
+        layout {
+            sequence: 15
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button encrypt-button (
+        buttonName: ENCRYPT
+        label: Encrypt
+        layout {
+            sequence: 10
+            region: @crypt-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+        }
+    )
+
+    button decrypt-button (
+        buttonName: DECRYPT
+        label: Decrypt
+        layout {
+            sequence: 20
+            region: @crypt-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+        }
+    )
+
+    dynamicAction da-encrypt (
+        name: Encrypt text
+        execution {
+            sequence: 10
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @encrypt-button
+        }
+        action encrypt-run (
+            action: executeServerSideCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                itemsToSubmit: P17_SECRET,P17_KEY
+                plsqlCode:
+                    ```plsql
+                    begin
+                      :P17_ENC := lib_crypto_pkg.encrypt(:P17_SECRET, :P17_KEY);
+                      :P17_DEC := null;
+                      lib_log_pkg.log_user_events(
+                        p_session_id => :APP_SESSION,
+                        p_page       => 'security-lab',
+                        p_action     => 'ENCRYPT',
+                        p_details    => 'len=' || length(nvl(:P17_SECRET, 'x')) );
+                    exception
+                      when others then
+                        :P17_ENC := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                    end;
+                    ```
+            }
+        )
+        action encrypt-refresh (
+            action: refresh
+            execution {
+                sequence: 20
+                fireOnInit: false
+            }
+            affectedElements {
+                selectionType: items
+                items: [P17_ENC, P17_DEC]
+            }
+        )
+    )
+
+    dynamicAction da-decrypt (
+        name: Decrypt text
+        execution {
+            sequence: 20
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @decrypt-button
+        }
+        action decrypt-run (
+            action: executeServerSideCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                itemsToSubmit: P17_KEY
+                plsqlCode:
+                    ```plsql
+                    begin
+                      :P17_DEC := lib_crypto_pkg.decrypt(:P17_ENC, :P17_KEY);
+                      lib_log_pkg.log_user_events(
+                        p_session_id => :APP_SESSION,
+                        p_page       => 'security-lab',
+                        p_action     => 'DECRYPT',
+                        p_details    => null );
+                    exception
+                      when others then
+                        :P17_DEC := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                    end;
+                    ```
+            }
+        )
+        action decrypt-refresh (
+            action: refresh
+            execution {
+                sequence: 20
+                fireOnInit: false
+            }
+            affectedElements {
+                selectionType: items
+                items: [P17_DEC]
+            }
+        )
+    )
+
+)
