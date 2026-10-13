@@ -4,9 +4,16 @@ genAIService groq (
     endpointUrl {
         url: https://api.groq.com/openai/v1/chat/completions
     }
+    authentication {
+        credentials: @credentials-for-groq
+    }
+    appBuilder {
+        usedByAppBuilder: true
+        defaultForNewApps: true
+    }
     advanced {
-        providerApi: chatCompletions
         modelName: openai/gpt-oss-120b
-        serverTimeout: 60
+        providerApi: chatCompletions
     }
 )
+

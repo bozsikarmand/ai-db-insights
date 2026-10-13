@@ -7,6 +7,69 @@ page 9 (
         templateOptions: #DEFAULT#
     }
 
+    region filters (
+        name: Filters
+        type: smartFilters
+        source {
+            filteredRegion: @order-report
+        }
+        layout {
+            sequence: 10
+            slot: leftColumn
+            columnSpan: 4
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+
+        filter P9_SEARCH (
+            type: search
+            label {
+                label: Search
+            }
+            layout {
+                sequence: 10
+            }
+            source {
+                dbColumns: CUSTOMER_NAME,STORE_NAME,ORDER_STATUS
+            }
+        )
+
+        filter P9_STATUS (
+            type: radioGroup
+            label {
+                label: Status
+            }
+            lov {
+                type: distinctValues
+            }
+            layout {
+                sequence: 30
+            }
+            source {
+                databaseColumn: ORDER_STATUS
+            }
+        )
+
+        filter P9_STORE (
+            type: checkboxGroup
+            label {
+                label: Store
+            }
+            lov {
+                type: distinctValues
+            }
+            layout {
+                sequence: 20
+            }
+            source {
+                databaseColumn: STORE_NAME
+            }
+        )
+
+    )
+
     region order-report (
         name: Orders
         type: cards
@@ -37,82 +100,17 @@ page 9 (
             templateOptions: #DEFAULT#
         }
         title {
-            advancedFormatting: false
             column: CUSTOMER_NAME
         }
         body {
-            advancedFormatting: false
             column: STORE_NAME
         }
         iconAndBadge {
             iconSource: initials
-            iconPosition: start
             iconColumn: CUSTOMER_NAME
             badgeColumn: ORDER_STATUS
         }
     )
 
-    region filters (
-        name: Filters
-        type: smartFilters
-        source {
-            filteredRegion: @order-report
-        }
-        layout {
-            sequence: 10
-            slot: leftColumn
-            columnSpan: 4
-        }
-        appearance {
-            template: @/standard
-            templateOptions: #DEFAULT#
-        }
-
-        filter P9_SEARCH (
-            type: search
-            label {
-                label: Search
-            }
-            layout {
-                sequence: 10
-            }
-            source {
-                dbColumns: CUSTOMER_NAME,STORE_NAME,ORDER_STATUS
-            }
-        )
-
-        filter P9_STORE (
-            type: checkboxGroup
-            label {
-                label: Store
-            }
-            lov {
-                type: distinctValues
-            }
-            layout {
-                sequence: 20
-            }
-            source {
-                databaseColumn: STORE_NAME
-            }
-        )
-
-        filter P9_STATUS (
-            type: radioGroup
-            label {
-                label: Status
-            }
-            lov {
-                type: distinctValues
-            }
-            layout {
-                sequence: 30
-            }
-            source {
-                databaseColumn: ORDER_STATUS
-            }
-        )
-
-    )
-
 )
+

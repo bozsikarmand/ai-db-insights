@@ -2,23 +2,20 @@ page 14 (
     name: Outbound Mail
     alias: OUTBOUND-MAIL
     title: Outbound Mail
-    security {
-        authentication: required
-        authorizationScheme: @lib-admin
-        pageAccessProtection: unrestricted
-    }
     appearance {
         pageTemplate: @/standard
         templateOptions: #DEFAULT#
+    }
+    security {
+        authorizationScheme: @lib-admin
+        pageAccessProtection: unrestricted
     }
 
     region intro (
         name: About
         type: staticContent
         source {
-            htmlCode: ```html
-<p>Emails are composed from templates and queued by the LIB mail stack (lib_email_pkg.send_template_email over lib_mail_pkg / apex_mail). Without an SMTP server the queue keeps the messages - exactly what you see here.</p>
-```
+            htmlCode: <p>Emails are composed from templates and queued by the LIB mail stack (lib_email_pkg.send_template_email over lib_mail_pkg / apex_mail). Without an SMTP server the queue keeps the messages - exactly what you see here.</p>
         }
         layout {
             sequence: 5
@@ -66,25 +63,16 @@ page 14 (
         messages {
             whenNoDataFound: No emails queued yet - use "Email this report" on the Home page.
         }
+        searchBar {
+            rowsPerPageSelector: true
+        }
         actionsMenu {
-            subscription: false
+            rowsPerPage: false
+            savePublicReport: true
         }
         advanced {
             savedReportMappingIdentifier: 47110401000000000081
         }
-
-        column ID (
-            type: hidden
-            heading {
-                heading: ID
-            }
-            layout {
-                sequence: 10
-            }
-            source {
-                dataType: number
-            }
-        )
 
         column CREATED_AT (
             type: plainText
@@ -97,44 +85,8 @@ page 14 (
             source {
                 dataType: date
             }
-        )
-
-        column RECIPIENT (
-            type: plainText
-            heading {
-                heading: Recipient
-            }
-            layout {
-                sequence: 30
-            }
-            source {
-                dataType: varchar2
-            }
-        )
-
-        column SUBJECT (
-            type: plainText
-            heading {
-                heading: Subject
-            }
-            layout {
-                sequence: 40
-            }
-            source {
-                dataType: varchar2
-            }
-        )
-
-        column STATUS (
-            type: plainText
-            heading {
-                heading: Status
-            }
-            layout {
-                sequence: 50
-            }
-            source {
-                dataType: varchar2
+            advanced {
+                endUserAlias: B
             }
         )
 
@@ -149,8 +101,80 @@ page 14 (
             source {
                 dataType: varchar2
             }
+            advanced {
+                endUserAlias: F
+            }
         )
 
+        column ID (
+            type: hidden
+            heading {
+                heading: ID
+            }
+            layout {
+                sequence: 10
+            }
+            source {
+                dataType: number
+            }
+            advanced {
+                endUserAlias: A
+            }
+        )
+
+        column RECIPIENT (
+            type: plainText
+            heading {
+                heading: Recipient
+            }
+            layout {
+                sequence: 30
+            }
+            source {
+                dataType: varchar2
+            }
+            advanced {
+                endUserAlias: C
+            }
+        )
+
+        column STATUS (
+            type: plainText
+            heading {
+                heading: Status
+            }
+            layout {
+                sequence: 50
+            }
+            source {
+                dataType: varchar2
+            }
+            advanced {
+                endUserAlias: E
+            }
+        )
+
+        column SUBJECT (
+            type: plainText
+            heading {
+                heading: Subject
+            }
+            layout {
+                sequence: 40
+            }
+            source {
+                dataType: varchar2
+            }
+            advanced {
+                endUserAlias: D
+            }
+        )
+
+        page {
+            borderWidth: 0.5
+            borderColor: #666666
+        }
     )
 
 )
+

@@ -2,13 +2,12 @@ page 11 (
     name: Event Log
     alias: EVENT-LOG
     title: Event Log
-    security {
-        authentication: required
-        pageAccessProtection: unrestricted
-    }
     appearance {
         pageTemplate: @/standard
         templateOptions: #DEFAULT#
+    }
+    security {
+        pageAccessProtection: unrestricted
     }
 
     region events (
@@ -43,23 +42,30 @@ page 11 (
         messages {
             whenNoDataFound: No events yet - ask a question or use the Security Lab.
         }
+        searchBar {
+            rowsPerPageSelector: true
+        }
         actionsMenu {
-            subscription: false
+            rowsPerPage: false
+            savePublicReport: true
         }
         advanced {
             savedReportMappingIdentifier: 47110401000000000051
         }
 
-        column ID (
-            type: hidden
+        column ACTION (
+            type: plainText
             heading {
-                heading: ID
+                heading: Action
             }
             layout {
-                sequence: 10
+                sequence: 50
             }
             source {
-                dataType: number
+                dataType: varchar2
+            }
+            advanced {
+                endUserAlias: E
             }
         )
 
@@ -74,44 +80,8 @@ page 11 (
             source {
                 dataType: date
             }
-        )
-
-        column SESSION_ID (
-            type: plainText
-            heading {
-                heading: Session
-            }
-            layout {
-                sequence: 30
-            }
-            source {
-                dataType: number
-            }
-        )
-
-        column PAGE (
-            type: plainText
-            heading {
-                heading: Page
-            }
-            layout {
-                sequence: 40
-            }
-            source {
-                dataType: varchar2
-            }
-        )
-
-        column ACTION (
-            type: plainText
-            heading {
-                heading: Action
-            }
-            layout {
-                sequence: 50
-            }
-            source {
-                dataType: varchar2
+            advanced {
+                endUserAlias: B
             }
         )
 
@@ -126,8 +96,64 @@ page 11 (
             source {
                 dataType: varchar2
             }
+            advanced {
+                endUserAlias: F
+            }
         )
 
+        column ID (
+            type: hidden
+            heading {
+                heading: ID
+            }
+            layout {
+                sequence: 10
+            }
+            source {
+                dataType: number
+            }
+            advanced {
+                endUserAlias: A
+            }
+        )
+
+        column PAGE (
+            type: plainText
+            heading {
+                heading: Page
+            }
+            layout {
+                sequence: 40
+            }
+            source {
+                dataType: varchar2
+            }
+            advanced {
+                endUserAlias: D
+            }
+        )
+
+        column SESSION_ID (
+            type: plainText
+            heading {
+                heading: Session
+            }
+            layout {
+                sequence: 30
+            }
+            source {
+                dataType: number
+            }
+            advanced {
+                endUserAlias: C
+            }
+        )
+
+        page {
+            borderWidth: 0.5
+            borderColor: #666666
+        }
     )
 
 )
+

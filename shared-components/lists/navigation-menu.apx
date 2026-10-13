@@ -1,47 +1,17 @@
 list navigation-menu (
     name: Navigation Menu
 
-    entry home (
-        label: Home
+    entry access-control (
+        label: Access Control
         icon {
-            imageIconCssClasses: fa-home
+            imageIconCssClasses: fa-shield
         }
         layout {
-            sequence: 10
+            sequence: 120
         }
         link {
             target: {
-                page: 1
-            }
-        }
-    )
-
-    entry explore (
-        label: Explore Orders
-        icon {
-            imageIconCssClasses: fa-search
-        }
-        layout {
-            sequence: 20
-        }
-        link {
-            target: {
-                page: 2
-            }
-        }
-    )
-
-    entry customers (
-        label: Customer 360
-        icon {
-            imageIconCssClasses: fa-users
-        }
-        layout {
-            sequence: 30
-        }
-        link {
-            target: {
-                page: 3
+                page: 13
             }
         }
     )
@@ -61,32 +31,17 @@ list navigation-menu (
         }
     )
 
-    entry projects (
-        label: Projects
+    entry audit-explorer (
+        label: Audit Explorer
         icon {
-            imageIconCssClasses: fa-briefcase
+            imageIconCssClasses: fa-binoculars
         }
         layout {
-            sequence: 50
+            sequence: 140
         }
         link {
             target: {
-                page: 6
-            }
-        }
-    )
-
-    entry history (
-        label: Question History
-        icon {
-            imageIconCssClasses: fa-history
-        }
-        layout {
-            sequence: 60
-        }
-        link {
-            target: {
-                page: 7
+                page: 15
             }
         }
     )
@@ -106,32 +61,17 @@ list navigation-menu (
         }
     )
 
-    entry smart-filters (
-        label: Smart Filters
+    entry customers (
+        label: Customer 360
         icon {
-            imageIconCssClasses: fa-filter
+            imageIconCssClasses: fa-users
         }
         layout {
-            sequence: 80
+            sequence: 30
         }
         link {
             target: {
-                page: 9
-            }
-        }
-    )
-
-    entry security-lab (
-        label: Security Lab
-        icon {
-            imageIconCssClasses: fa-lock
-        }
-        layout {
-            sequence: 90
-        }
-        link {
-            target: {
-                page: 10
+                page: 3
             }
         }
     )
@@ -151,6 +91,51 @@ list navigation-menu (
         }
     )
 
+    entry explore (
+        label: Explore Orders
+        icon {
+            imageIconCssClasses: fa-search
+        }
+        layout {
+            sequence: 20
+        }
+        link {
+            target: {
+                page: 2
+            }
+        }
+    )
+
+    entry history (
+        label: Question History
+        icon {
+            imageIconCssClasses: fa-history
+        }
+        layout {
+            sequence: 60
+        }
+        link {
+            target: {
+                page: 7
+            }
+        }
+    )
+
+    entry home (
+        label: Home
+        icon {
+            imageIconCssClasses: fa-home
+        }
+        layout {
+            sequence: 10
+        }
+        link {
+            target: {
+                page: 1
+            }
+        }
+    )
+
     entry my-profile (
         label: My Profile
         icon {
@@ -162,21 +147,6 @@ list navigation-menu (
         link {
             target: {
                 page: 12
-            }
-        }
-    )
-
-    entry access-control (
-        label: Access Control
-        icon {
-            imageIconCssClasses: fa-shield
-        }
-        layout {
-            sequence: 120
-        }
-        link {
-            target: {
-                page: 13
             }
         }
     )
@@ -196,19 +166,50 @@ list navigation-menu (
         }
     )
 
-    entry audit-explorer (
-        label: Audit Explorer
+    entry projects (
+        label: Projects
         icon {
-            imageIconCssClasses: fa-binoculars
+            imageIconCssClasses: fa-briefcase
         }
         layout {
-            sequence: 140
+            sequence: 50
         }
         link {
             target: {
-                page: 15
+                page: 6
+            }
+        }
+    )
+
+    entry security-lab (
+        label: Security Lab
+        icon {
+            imageIconCssClasses: fa-lock
+        }
+        layout {
+            sequence: 90
+        }
+        link {
+            target: {
+                page: 10
+            }
+        }
+    )
+
+    entry smart-filters (
+        label: Smart Filters
+        icon {
+            imageIconCssClasses: fa-filter
+        }
+        layout {
+            sequence: 80
+        }
+        link {
+            target: {
+                page: 9
             }
         }
     )
 
 )
+

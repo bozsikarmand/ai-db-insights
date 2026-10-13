@@ -2,36 +2,14 @@ page 15 (
     name: Audit Explorer
     alias: AUDIT-EXPLORER
     title: Audit Explorer
-    security {
-        authentication: required
-        authorizationScheme: @lib-admin
-        pageAccessProtection: unrestricted
-    }
     appearance {
         pageTemplate: @/standard
         templateOptions: #DEFAULT#
     }
-
-    region intro (
-        name: About
-        type: staticContent
-        source {
-            htmlCode: ```html
-<p>Central app-event stream written by <strong>lib_event_pkg</strong>. AUTH rows come from lib_authentication_pkg: every login attempt (success and each failure reason) lands here with a structured, catalogued error code from lib_errors_pkg - greppable, documented, one file.</p>
-```
-        }
-        layout {
-            sequence: 5
-            slot: body
-        }
-        appearance {
-            template: @/standard
-            templateOptions: [
-                #DEFAULT#
-                t-Region--scrollBody
-            ]
-        }
-    )
+    security {
+        authorizationScheme: @lib-admin
+        pageAccessProtection: unrestricted
+    }
 
     region events (
         name: LIB Events
@@ -65,51 +43,16 @@ page 15 (
         pagination {
             type: rowRangesXToY
         }
+        searchBar {
+            rowsPerPageSelector: true
+        }
         actionsMenu {
-            subscription: false
+            rowsPerPage: false
+            savePublicReport: true
         }
         advanced {
             savedReportMappingIdentifier: 47110401000000000091
         }
-
-        column ID (
-            type: hidden
-            heading {
-                heading: ID
-            }
-            layout {
-                sequence: 10
-            }
-            source {
-                dataType: number
-            }
-        )
-
-        column EVENT_AT (
-            type: plainText
-            heading {
-                heading: When
-            }
-            layout {
-                sequence: 20
-            }
-            source {
-                dataType: date
-            }
-        )
-
-        column CATEGORY (
-            type: plainText
-            heading {
-                heading: Category
-            }
-            layout {
-                sequence: 30
-            }
-            source {
-                dataType: varchar2
-            }
-        )
 
         column ACTION (
             type: plainText
@@ -122,31 +65,8 @@ page 15 (
             source {
                 dataType: varchar2
             }
-        )
-
-        column SEVERITY (
-            type: plainText
-            heading {
-                heading: Severity
-            }
-            layout {
-                sequence: 50
-            }
-            source {
-                dataType: varchar2
-            }
-        )
-
-        column USER_ID (
-            type: plainText
-            heading {
-                heading: User
-            }
-            layout {
-                sequence: 60
-            }
-            source {
-                dataType: number
+            advanced {
+                endUserAlias: D
             }
         )
 
@@ -161,6 +81,57 @@ page 15 (
             source {
                 dataType: number
             }
+            advanced {
+                endUserAlias: G
+            }
+        )
+
+        column CATEGORY (
+            type: plainText
+            heading {
+                heading: Category
+            }
+            layout {
+                sequence: 30
+            }
+            source {
+                dataType: varchar2
+            }
+            advanced {
+                endUserAlias: C
+            }
+        )
+
+        column EVENT_AT (
+            type: plainText
+            heading {
+                heading: When
+            }
+            layout {
+                sequence: 20
+            }
+            source {
+                dataType: date
+            }
+            advanced {
+                endUserAlias: B
+            }
+        )
+
+        column ID (
+            type: hidden
+            heading {
+                heading: ID
+            }
+            layout {
+                sequence: 10
+            }
+            source {
+                dataType: number
+            }
+            advanced {
+                endUserAlias: A
+            }
         )
 
         column IP_ADDRESS (
@@ -173,6 +144,9 @@ page 15 (
             }
             source {
                 dataType: varchar2
+            }
+            advanced {
+                endUserAlias: H
             }
         )
 
@@ -187,8 +161,67 @@ page 15 (
             source {
                 dataType: varchar2
             }
+            advanced {
+                endUserAlias: I
+            }
         )
 
+        column SEVERITY (
+            type: plainText
+            heading {
+                heading: Severity
+            }
+            layout {
+                sequence: 50
+            }
+            source {
+                dataType: varchar2
+            }
+            advanced {
+                endUserAlias: E
+            }
+        )
+
+        column USER_ID (
+            type: plainText
+            heading {
+                heading: User
+            }
+            layout {
+                sequence: 60
+            }
+            source {
+                dataType: number
+            }
+            advanced {
+                endUserAlias: F
+            }
+        )
+
+        page {
+            borderWidth: 0.5
+            borderColor: #666666
+        }
+    )
+
+    region intro (
+        name: About
+        type: staticContent
+        source {
+            htmlCode: <p>Central app-event stream written by <strong>lib_event_pkg</strong>. AUTH rows come from lib_authentication_pkg: every login attempt (success and each failure reason) lands here with a structured, catalogued error code from lib_errors_pkg - greppable, documented, one file.</p>
+        }
+        layout {
+            sequence: 5
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--scrollBody
+            ]
+        }
     )
 
 )
+

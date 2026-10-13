@@ -7,15 +7,6 @@ page 4 (
         templateOptions: #DEFAULT#
     }
 
-    pageItem P4_CUSTOMER_ID (
-        type: hidden
-        layout {
-            sequence: 10
-            region: @orders
-            slot: regionBody
-        }
-    )
-
     region orders (
         name: Orders
         type: interactiveReport
@@ -51,9 +42,32 @@ page 4 (
         messages {
             whenNoDataFound: No orders found for this customer.
         }
-        actionsMenu {
-            subscription: false
+        searchBar {
+            rowsPerPageSelector: true
         }
+        actionsMenu {
+            rowsPerPage: false
+            savePublicReport: true
+        }
+        advanced {
+            savedReportMappingIdentifier: 6905425021505859
+        }
+
+        column ORDER_DATETIME (
+            type: plainText
+            heading {
+                heading: Date
+            }
+            layout {
+                sequence: 20
+            }
+            source {
+                dataType: date
+            }
+            advanced {
+                endUserAlias: B
+            }
+        )
 
         column ORDER_ID (
             type: plainText
@@ -66,18 +80,8 @@ page 4 (
             source {
                 dataType: number
             }
-        )
-
-        column ORDER_DATETIME (
-            type: plainText
-            heading {
-                heading: Date
-            }
-            layout {
-                sequence: 20
-            }
-            source {
-                dataType: date
+            advanced {
+                endUserAlias: A
             }
         )
 
@@ -92,18 +96,8 @@ page 4 (
             source {
                 dataType: varchar2
             }
-        )
-
-        column STORE_NAME (
-            type: plainText
-            heading {
-                heading: Store
-            }
-            layout {
-                sequence: 40
-            }
-            source {
-                dataType: varchar2
+            advanced {
+                endUserAlias: C
             }
         )
 
@@ -119,8 +113,41 @@ page 4 (
             source {
                 dataType: number
             }
+            advanced {
+                endUserAlias: E
+            }
         )
 
+        column STORE_NAME (
+            type: plainText
+            heading {
+                heading: Store
+            }
+            layout {
+                sequence: 40
+            }
+            source {
+                dataType: varchar2
+            }
+            advanced {
+                endUserAlias: D
+            }
+        )
+
+        page {
+            borderWidth: 0.5
+            borderColor: #666666
+        }
+    )
+
+    pageItem P4_CUSTOMER_ID (
+        type: hidden
+        layout {
+            sequence: 10
+            region: @orders
+            slot: regionBody
+        }
     )
 
 )
+

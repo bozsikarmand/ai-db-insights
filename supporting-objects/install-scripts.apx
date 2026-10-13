@@ -1,0 +1,56 @@
+installScript ai-post-auth (
+    execution {
+        sequence: 50
+    }
+    script {
+        contentFile: ai-post-auth.sql
+    }
+)
+
+installScript ai-query-util-body (
+    execution {
+        sequence: 20
+    }
+    script {
+        type: packageBody
+        contentFile: ai-query-util-body.sql
+    }
+)
+
+installScript ai-query-util-spec (
+    execution {
+        sequence: 10
+    }
+    script {
+        type: packageSpec
+        contentFile: ai-query-util-spec.sql
+    }
+)
+
+installScript demo-user (
+    execution {
+        sequence: 40
+    }
+    script {
+        contentFile: demo-user.sql
+    }
+)
+
+installScript lib-demo-data (
+    execution {
+        sequence: 45
+    }
+    script {
+        contentFile: lib-demo-data.sql
+    }
+)
+
+installScript query-log-table (
+    execution {
+        sequence: 30
+    }
+    script {
+        contentFile: query-log-table.sql
+    }
+)
+

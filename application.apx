@@ -1,5 +1,8 @@
 app AI-DB-INSIGHTS (
     name: AI Database Insights
+    genAI {
+        service: @groq
+    }
     logo {
         type: text
         text: &APP_TITLE.
@@ -40,17 +43,11 @@ app AI-DB-INSIGHTS (
     authentication {
         scheme: @lib-custom
     }
-    genAI {
-        service: @groq
-    }
     security {
         allowBotAccess: true
     }
     runtime {
         allowFeedback: true
-        compatibilityMode: 26.1
-    }
-    advanced {
-        modernizeApp: true
     }
 )
+

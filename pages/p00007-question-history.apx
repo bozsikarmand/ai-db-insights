@@ -40,23 +40,30 @@ page 7 (
         messages {
             whenNoDataFound: No questions asked yet.
         }
+        searchBar {
+            rowsPerPageSelector: true
+        }
         actionsMenu {
-            subscription: false
+            rowsPerPage: false
+            savePublicReport: true
         }
         advanced {
             savedReportMappingIdentifier: 47110401000000000021
         }
 
-        column ID (
-            type: hidden
+        column ASKED_BY (
+            type: plainText
             heading {
-                heading: ID
+                heading: User
             }
             layout {
-                sequence: 10
+                sequence: 30
             }
             source {
-                dataType: number
+                dataType: varchar2
+            }
+            advanced {
+                endUserAlias: C
             }
         )
 
@@ -71,18 +78,24 @@ page 7 (
             source {
                 dataType: date
             }
+            advanced {
+                endUserAlias: B
+            }
         )
 
-        column ASKED_BY (
-            type: plainText
+        column ID (
+            type: hidden
             heading {
-                heading: User
+                heading: ID
             }
             layout {
-                sequence: 30
+                sequence: 10
             }
             source {
-                dataType: varchar2
+                dataType: number
+            }
+            advanced {
+                endUserAlias: A
             }
         )
 
@@ -97,6 +110,9 @@ page 7 (
             source {
                 dataType: varchar2
             }
+            advanced {
+                endUserAlias: D
+            }
         )
 
         column RESULT_SOURCE (
@@ -109,6 +125,9 @@ page 7 (
             }
             source {
                 dataType: varchar2
+            }
+            advanced {
+                endUserAlias: E
             }
         )
 
@@ -124,6 +143,9 @@ page 7 (
             source {
                 dataType: number
             }
+            advanced {
+                endUserAlias: F
+            }
         )
 
         column SQL_TEXT (
@@ -137,8 +159,16 @@ page 7 (
             source {
                 dataType: varchar2
             }
+            advanced {
+                endUserAlias: G
+            }
         )
 
+        page {
+            borderWidth: 0.5
+            borderColor: #666666
+        }
     )
 
 )
+

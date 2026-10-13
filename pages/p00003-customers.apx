@@ -55,8 +55,15 @@ page 3 (
         messages {
             whenNoDataFound: No customers found.
         }
+        searchBar {
+            rowsPerPageSelector: true
+        }
         actionsMenu {
-            subscription: false
+            rowsPerPage: false
+            savePublicReport: true
+        }
+        advanced {
+            savedReportMappingIdentifier: 6905198575505856
         }
 
         column CUSTOMER_ID (
@@ -69,6 +76,25 @@ page 3 (
             }
             source {
                 dataType: number
+            }
+            advanced {
+                endUserAlias: A
+            }
+        )
+
+        column EMAIL_ADDRESS (
+            type: plainText
+            heading {
+                heading: Email
+            }
+            layout {
+                sequence: 30
+            }
+            source {
+                dataType: varchar2
+            }
+            advanced {
+                endUserAlias: C
             }
         )
 
@@ -83,18 +109,8 @@ page 3 (
             source {
                 dataType: varchar2
             }
-        )
-
-        column EMAIL_ADDRESS (
-            type: plainText
-            heading {
-                heading: Email
-            }
-            layout {
-                sequence: 30
-            }
-            source {
-                dataType: varchar2
+            advanced {
+                endUserAlias: B
             }
         )
 
@@ -110,6 +126,9 @@ page 3 (
             source {
                 dataType: number
             }
+            advanced {
+                endUserAlias: D
+            }
         )
 
         column TOTAL_SPENT (
@@ -124,8 +143,16 @@ page 3 (
             source {
                 dataType: number
             }
+            advanced {
+                endUserAlias: E
+            }
         )
 
+        page {
+            borderWidth: 0.5
+            borderColor: #666666
+        }
     )
 
 )
+

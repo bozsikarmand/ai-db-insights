@@ -39,74 +39,16 @@ page 6 (
         pagination {
             type: rowRangesXToY
         }
-        actionsMenu {
-            subscription: false
+        searchBar {
+            rowsPerPageSelector: true
         }
-
-        column ID (
-            type: hidden
-            heading {
-                heading: ID
-            }
-            layout {
-                sequence: 10
-            }
-            source {
-                dataType: number
-            }
-        )
-
-        column NAME (
-            type: plainText
-            heading {
-                heading: Project
-            }
-            layout {
-                sequence: 20
-            }
-            source {
-                dataType: varchar2
-            }
-        )
-
-        column DESCRIPTION (
-            type: plainText
-            heading {
-                heading: Description
-            }
-            layout {
-                sequence: 30
-            }
-            source {
-                dataType: varchar2
-            }
-        )
-
-        column PROJECT_LEAD (
-            type: plainText
-            heading {
-                heading: Lead
-            }
-            layout {
-                sequence: 40
-            }
-            source {
-                dataType: varchar2
-            }
-        )
-
-        column STATUS_NAME (
-            type: plainText
-            heading {
-                heading: Status
-            }
-            layout {
-                sequence: 50
-            }
-            source {
-                dataType: varchar2
-            }
-        )
+        actionsMenu {
+            rowsPerPage: false
+            savePublicReport: true
+        }
+        advanced {
+            savedReportMappingIdentifier: 6906586214505878
+        }
 
         column BUDGET (
             type: plainText
@@ -119,6 +61,9 @@ page 6 (
             }
             source {
                 dataType: number
+            }
+            advanced {
+                endUserAlias: F
             }
         )
 
@@ -133,8 +78,95 @@ page 6 (
             source {
                 dataType: date
             }
+            advanced {
+                endUserAlias: G
+            }
         )
 
+        column DESCRIPTION (
+            type: plainText
+            heading {
+                heading: Description
+            }
+            layout {
+                sequence: 30
+            }
+            source {
+                dataType: varchar2
+            }
+            advanced {
+                endUserAlias: C
+            }
+        )
+
+        column ID (
+            type: hidden
+            heading {
+                heading: ID
+            }
+            layout {
+                sequence: 10
+            }
+            source {
+                dataType: number
+            }
+            advanced {
+                endUserAlias: A
+            }
+        )
+
+        column NAME (
+            type: plainText
+            heading {
+                heading: Project
+            }
+            layout {
+                sequence: 20
+            }
+            source {
+                dataType: varchar2
+            }
+            advanced {
+                endUserAlias: B
+            }
+        )
+
+        column PROJECT_LEAD (
+            type: plainText
+            heading {
+                heading: Lead
+            }
+            layout {
+                sequence: 40
+            }
+            source {
+                dataType: varchar2
+            }
+            advanced {
+                endUserAlias: D
+            }
+        )
+
+        column STATUS_NAME (
+            type: plainText
+            heading {
+                heading: Status
+            }
+            layout {
+                sequence: 50
+            }
+            source {
+                dataType: varchar2
+            }
+            advanced {
+                endUserAlias: E
+            }
+        )
+
+        page {
+            borderWidth: 0.5
+            borderColor: #666666
+        }
     )
 
     region task-progress (
@@ -143,7 +175,6 @@ page 6 (
         layout {
             sequence: 20
             slot: body
-            startNewRow: true
         }
         appearance {
             template: @/standard
@@ -152,43 +183,7 @@ page 6 (
                 t-Region--scrollBody
             ]
         }
-        chart {
-            type: bar
-        }
-        legend {
-            show: true
-        }
-        axis x (
-            name: x
-            showAxis: true
-        )
-        axis y (
-            name: y
-            showAxis: true
-        )
-        series open-tasks (
-            name: Open Tasks
-            execution {
-                sequence: 10
-            }
-            source {
-                type: sqlQuery
-                sqlQuery:
-                    ```sql
-                    select p.name project_label,
-                           count(*) tasks_value
-                      from eba_project_tasks t
-                      join eba_projects p on p.id = t.project_id
-                     where t.is_complete_yn = 'N'
-                     group by p.name
-                     order by 2 desc
-                    ```
-            }
-            columnMapping {
-                label: PROJECT_LABEL
-                value: TASKS_VALUE
-            }
-        )
+
         series completed-tasks (
             name: Completed Tasks
             execution {
@@ -212,6 +207,40 @@ page 6 (
                 value: TASKS_VALUE
             }
         )
+
+        series open-tasks (
+            name: Open Tasks
+            execution {
+                sequence: 10
+            }
+            source {
+                type: sqlQuery
+                sqlQuery:
+                    ```sql
+                    select p.name project_label,
+                           count(*) tasks_value
+                      from eba_project_tasks t
+                      join eba_projects p on p.id = t.project_id
+                     where t.is_complete_yn = 'N'
+                     group by p.name
+                     order by 2 desc
+                    ```
+            }
+            columnMapping {
+                label: PROJECT_LABEL
+                value: TASKS_VALUE
+            }
+        )
+
+        axis x (
+            name: x
+        )
+
+        axis y (
+            name: y
+        )
+
     )
 
 )
+
