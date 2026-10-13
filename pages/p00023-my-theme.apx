@@ -208,7 +208,7 @@ apex.server.process("SAVE_THEME_CB", {
             return;
         }
         // saved server-side; reload to render the new theme style
-        apex.page.warnOnUnsavedChanges = false;
+        apex.page.cancelWarnOnUnsavedChanges();
         location.reload();
     },
     error: function(jqXHR, textStatus) {
