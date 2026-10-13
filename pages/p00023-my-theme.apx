@@ -17,14 +17,18 @@ page 23 (
         source {
             plsqlCode:
                 ```plsql
+                declare
+                  l_style number;
                 begin
-                  :P23THEME := to_char(
-                    nvl(apex_theme.get_user_style(42),
-                        ( select theme_style_id
-                            from apex_application_theme_styles
-                           where application_id = :APP_ID
-                             and is_current = 'Yes'
-                             and rownum = 1 ) ) );
+                  l_style := apex_theme.get_user_style(42);
+                  if l_style is null then
+                    select theme_style_id into l_style
+                      from apex_application_theme_styles
+                     where application_id = :APP_ID
+                       and is_current = 'Yes'
+                       and rownum = 1;
+                  end if;
+                  :P23THEME := to_char(l_style);
                 exception
                   when others then null;
                 end;
