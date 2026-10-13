@@ -208,6 +208,18 @@ page 23 (
                 items: [P23THEME_MSG]
             }
         )
+        action save-theme-reload (
+            action: executeJsCode
+            execution {
+                sequence: 30
+                fireOnInit: false
+            }
+            settings {
+                jsCode: ```javascript
+location.reload();
+```
+            }
+        )
     )
 
 )
