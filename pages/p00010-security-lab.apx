@@ -34,42 +34,21 @@ page 10 (
 
     region lab-cards (
         name: Tools
-        type: staticContent
+        type: list
         source {
-            htmlCode: ```html
-<div style="display: flex; flex-wrap: wrap; gap: 16px; margin: 8px 0;">
-
-  <a href="password-tools" style="flex: 1 1 240px; min-width: 240px; border: 1px solid #dfe0e2; border-radius: 8px; padding: 20px; text-decoration: none; color: inherit; background: #fff;">
-    <div style="font-size: 22px; margin-bottom: 8px;"><span class="fa fa-key" aria-hidden="true"></span></div>
-    <h3 style="margin: 0 0 6px 0; font-size: 16px;">Password Tools</h3>
-    <p style="margin: 0; color: #666; font-size: 13px;">Hash with Argon2id, verify against a hash, and generate strong passwords.</p>
-  </a>
-
-  <a href="encryption" style="flex: 1 1 240px; min-width: 240px; border: 1px solid #dfe0e2; border-radius: 8px; padding: 20px; text-decoration: none; color: inherit; background: #fff;">
-    <div style="font-size: 22px; margin-bottom: 8px;"><span class="fa fa-lock" aria-hidden="true"></span></div>
-    <h3 style="margin: 0 0 6px 0; font-size: 16px;">Encryption</h3>
-    <p style="margin: 0; color: #666; font-size: 13px;">Authenticated encrypt / decrypt with a key, roundtrip-verified.</p>
-  </a>
-
-  <a href="breach-check" style="flex: 1 1 240px; min-width: 240px; border: 1px solid #dfe0e2; border-radius: 8px; padding: 20px; text-decoration: none; color: inherit; background: #fff;">
-    <div style="font-size: 22px; margin-bottom: 8px;"><span class="fa fa-shield" aria-hidden="true"></span></div>
-    <h3 style="margin: 0 0 6px 0; font-size: 16px;">Breach Check</h3>
-    <p style="margin: 0; color: #666; font-size: 13px;">Have I Been Pwned lookup with k-anonymity - only 5 hash chars leave the database.</p>
-  </a>
-
-  <a href="proof-of-work" style="flex: 1 1 240px; min-width: 240px; border: 1px solid #dfe0e2; border-radius: 8px; padding: 20px; text-decoration: none; color: inherit; background: #fff;">
-    <div style="font-size: 22px; margin-bottom: 8px;"><span class="fa fa-puzzle-piece" aria-hidden="true"></span></div>
-    <h3 style="margin: 0 0 6px 0; font-size: 16px;">Proof of Work</h3>
-    <p style="margin: 0; color: #666; font-size: 13px;">Altcha challenge - privacy-friendly CAPTCHA alternative (SHA-256 PoW).</p>
-  </a>
-
-</div>
-```
+            list: @security-lab-tools
         }
         layout {
             sequence: 10
             slot: body
             startNewRow: true
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        componentAppearance {
+            listTemplate: @/cards
         }
     )
 

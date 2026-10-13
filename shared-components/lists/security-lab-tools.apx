@@ -1,0 +1,64 @@
+list security-lab-tools (
+    name: Security Lab Tools
+
+    entry password-tools (
+        label: Password Tools
+        icon {
+            imageIconCssClasses: fa-key
+        }
+        layout {
+            sequence: 10
+        }
+        link {
+            target: {
+                page: 16
+            }
+        }
+    )
+
+    entry encryption (
+        label: Encryption
+        icon {
+            imageIconCssClasses: fa-lock
+        }
+        layout {
+            sequence: 20
+        }
+        link {
+            target: {
+                page: 17
+            }
+        }
+    )
+
+    entry breach-check (
+        label: Breach Check
+        icon {
+            imageIconCssClasses: fa-shield
+        }
+        layout {
+            sequence: 30
+        }
+        link {
+            target: {
+                page: 18
+            }
+        }
+    )
+
+    entry proof-of-work (
+        label: Proof of Work
+        icon {
+            imageIconCssClasses: fa-puzzle-piece
+        }
+        layout {
+            sequence: 40
+        }
+        link {
+            target: {
+                page: 19
+            }
+        }
+    )
+
+)
