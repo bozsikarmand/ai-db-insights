@@ -202,8 +202,10 @@ page 23 (
 apex.server.process("SAVE_THEME_CB", {
     pageItems: "#P23THEME"
 }, {
-    success: function(data) {
-        if (data.error) {
+    dataType: "json",
+    success: function(data, textStatus, jqXHR) {
+        console.log("SAVE_THEME_CB response:", data);
+        if (data && data.error) {
             apex.message.alert("Theme save failed: " + data.error);
             return;
         }
@@ -211,8 +213,9 @@ apex.server.process("SAVE_THEME_CB", {
         apex.page.cancelWarnOnUnsavedChanges();
         location.reload();
     },
-    error: function(jqXHR, textStatus) {
-        apex.message.alert("Theme save failed: " + textStatus);
+    error: function(jqXHR, textStatus, errorThrown) {
+        console.log("SAVE_THEME_CB error:", jqXHR.responseText);
+        apex.message.alert("Theme save failed: " + textStatus + (errorThrown ? " - " + errorThrown : ""));
     }
 });
 ```
