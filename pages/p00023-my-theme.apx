@@ -18,17 +18,27 @@ page 23 (
             plsqlCode:
                 ```plsql
                 declare
-                  l_style number;
+                  l_name varchar2(200);
+                  l_id   number;
                 begin
-                  l_style := apex_theme.get_user_style(42);
-                  if l_style is null then
-                    select theme_style_id into l_style
+                  -- the LIB store (manage_user_theme on save) is the source
+                  -- of truth for this user; fall back to the app default.
+                  l_name := lib_theme_pkg.get_user_theme(
+                              to_number(v('G_USER_ID')), :APP_ID );
+                  if l_name is null then
+                    select theme_style_id into l_id
                       from apex_application_theme_styles
                      where application_id = :APP_ID
                        and is_current = 'Yes'
                        and rownum = 1;
+                  else
+                    select theme_style_id into l_id
+                      from apex_application_theme_styles
+                     where application_id = :APP_ID
+                       and name = l_name
+                       and rownum = 1;
                   end if;
-                  :P23THEME := to_char(l_style);
+                  :P23THEME := to_char(l_id);
                 exception
                   when others then null;
                 end;
