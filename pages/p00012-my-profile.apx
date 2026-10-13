@@ -303,6 +303,15 @@ page 12 (
         }
     )
 
+    pageItem P12ID (
+        type: hidden
+        layout {
+            sequence: 5
+            region: @profile
+            slot: regionBody
+        }
+    )
+
     pageItem P12EMAIL_ADDRESS (
         type: displayOnly
         label {
@@ -315,6 +324,18 @@ page 12 (
         }
     )
 
+    pageItem P12DISPLAY_EMAIL_ADDRESS (
+        type: displayOnly
+        label {
+            label: Display email
+        }
+        layout {
+            sequence: 15
+            region: @profile
+            slot: regionBody
+        }
+    )
+
     pageItem P12FIRST_NAME (
         type: textField
         label {
@@ -322,6 +343,18 @@ page 12 (
         }
         layout {
             sequence: 20
+            region: @profile
+            slot: regionBody
+        }
+    )
+
+    pageItem P12MIDDLE_NAME (
+        type: textField
+        label {
+            label: Middle name
+        }
+        layout {
+            sequence: 25
             region: @profile
             slot: regionBody
         }
@@ -406,6 +439,24 @@ page 12 (
         }
         layout {
             sequence: 40
+            region: @profile
+            slot: regionBody
+        }
+    )
+
+    pageItem P12LOCALE (
+        type: selectList
+        label {
+            label: Locale
+        }
+        lov {
+            type: staticValues
+            staticValues: STATIC2:English;en,Hungarian;hu
+            displayExtraValues: true
+            displayNullValue: true
+        }
+        layout {
+            sequence: 35
             region: @profile
             slot: regionBody
         }
