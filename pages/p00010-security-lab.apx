@@ -48,7 +48,8 @@ page 10 (
             templateOptions: #DEFAULT#
         }
         componentAppearance {
-            listTemplate: @/cards
+            listTemplate: @/media-list
+            templateOptions: #DEFAULT#
         }
     )
 
