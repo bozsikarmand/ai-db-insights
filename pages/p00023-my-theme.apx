@@ -18,7 +18,13 @@ page 23 (
             plsqlCode:
                 ```plsql
                 begin
-                  :P23THEME := to_char(apex_theme.get_user_style(42));
+                  :P23THEME := to_char(
+                    nvl(apex_theme.get_user_style(42),
+                        ( select theme_style_id
+                            from apex_application_theme_styles
+                           where application_id = :APP_ID
+                             and is_current = 'Yes'
+                             and rownum = 1 ) ) );
                 exception
                   when others then null;
                 end;
@@ -137,7 +143,7 @@ page 23 (
                  order by name
                 ```
             displayExtraValues: true
-            displayNullValue: true
+            displayNullValue: false
         }
         layout {
             sequence: 10
