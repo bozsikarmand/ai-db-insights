@@ -415,6 +415,10 @@ apex.server.process("MFA_CONFIRM_CB", { pageItems: "#P22MFA_CODE" }, {
                                       begin
                                         l_ok := lib_mfa_pkg.validate_otp(v('P22MFA_SECRET'), to_number(:P22MFA_CODE));
                                         if l_ok = 1 then
+                                          -- re-enrollment rotates the key: drop any existing
+                                          -- authenticator for this user first
+                                          delete from lib.lib_authenticator
+                                          where user_id = to_number(v('G_USER_ID'));
                                           l_auth_id := lib_mfa_pkg.add_authenticator(to_number(v('G_USER_ID')), v('P22MFA_SECRET'));
                                           apex_util.set_session_state('P22MFA_STATUS', 'MFA enabled via lib_mfa_pkg.');
                                           apex_util.set_session_state('P22MFA_SECRET', null);
