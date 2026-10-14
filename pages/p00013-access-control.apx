@@ -674,14 +674,14 @@ apex.server.process("GRANT_ROLE_CB", { pageItems: "#P13_USER_ID, #P13_ROLE_ID" }
     dataType: "json",
     success: function(data) {
         if (data && data.error) {
-            apex.message.alert("Failed: " + data.error);
+            apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
             return;
         }
         apex.item("P13_GRANT_MSG").refresh();
-        apex.message.alert("Role granted via lib_rbac_pkg.");
+        apex.message.showPageSuccess("Role granted via lib_rbac_pkg.");
     },
     error: function(jqXHR, textStatus) {
-        apex.message.alert("Failed: " + textStatus);
+        apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
     }
 });
 ```
@@ -710,14 +710,14 @@ apex.server.process("SAVE_SETTING_CB", { pageItems: "#P13_SET_KEY, #P13_SET_VALU
     dataType: "json",
     success: function(data) {
         if (data && data.error) {
-            apex.message.alert("Failed: " + data.error);
+            apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
             return;
         }
         apex.item("P13_SET_MSG").refresh();
-        apex.message.alert("Setting saved via lib_settings_pkg.");
+        apex.message.showPageSuccess("Setting saved via lib_settings_pkg.");
     },
     error: function(jqXHR, textStatus) {
-        apex.message.alert("Failed: " + textStatus);
+        apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
     }
 });
 ```

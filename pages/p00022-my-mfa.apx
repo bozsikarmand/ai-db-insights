@@ -240,17 +240,17 @@ apex.server.process("MFA_GENERATE_CB", null, {
     dataType: "json",
     success: function(data) {
         if (data && data.error) {
-            apex.message.alert("Failed: " + data.error);
+            apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
             return;
         }
         apex.item("P22MFA_STATUS").refresh();
         apex.item("P22MFA_SECRET").refresh();
         apex.item("P22MFA_URI").refresh();
         var r = apex.region("mfa-qr"); if (r && r.refresh) { r.refresh().always(window.drawMfaQr); }
-        apex.message.alert("TOTP secret generated.");
+        apex.message.showPageSuccess("TOTP secret generated.");
     },
     error: function(jqXHR, textStatus) {
-        apex.message.alert("Failed: " + textStatus);
+        apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
     }
 });
 ```
@@ -280,7 +280,7 @@ apex.server.process("MFA_CONFIRM_CB", { pageItems: "#P22MFA_CODE" }, {
     dataType: "json",
     success: function(data) {
         if (data && data.error) {
-            apex.message.alert("Failed: " + data.error);
+            apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
             return;
         }
         apex.item("P22MFA_STATUS").refresh();
@@ -288,10 +288,10 @@ apex.server.process("MFA_CONFIRM_CB", { pageItems: "#P22MFA_CODE" }, {
         apex.item("P22MFA_URI").refresh();
         apex.item("P22MFA_CODE").refresh();
         var r = apex.region("mfa-qr"); if (r && r.refresh) { r.refresh().always(window.drawMfaQr); }
-        apex.message.alert("MFA enabled via lib_mfa_pkg.");
+        apex.message.showPageSuccess("MFA enabled via lib_mfa_pkg.");
     },
     error: function(jqXHR, textStatus) {
-        apex.message.alert("Failed: " + textStatus);
+        apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
     }
 });
 ```

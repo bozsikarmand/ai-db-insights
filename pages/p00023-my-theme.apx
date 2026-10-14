@@ -12,7 +12,7 @@ page 23 (
 var t = localStorage.getItem("ai_theme_saved");
 if (t) {
     localStorage.removeItem("ai_theme_saved");
-    apex.message.alert("Theme saved: " + t);
+    apex.message.showPageSuccess("Theme saved: " + t);
 }
 ```
     }
@@ -246,7 +246,7 @@ apex.server.process("SAVE_THEME_CB", {
     success: function(data, textStatus, jqXHR) {
         console.log("SAVE_THEME_CB response:", data);
         if (data && data.error) {
-            apex.message.alert("Theme save failed: " + data.error);
+            apex.message.showErrors([{type:"error",location:"page",message:"Theme save failed: " + data.error,unsafe:false}]);
             return;
         }
         // saved server-side; remember the name, then re-render so the new
@@ -255,7 +255,7 @@ apex.server.process("SAVE_THEME_CB", {
         apex.page.submit({ request: "X" });
     },
     error: function(jqXHR, textStatus, errorThrown) {
-        apex.message.alert("Theme save failed: " + textStatus + (errorThrown ? " - " + errorThrown : ""));
+        apex.message.showErrors([{type:"error",location:"page",message:"Theme save failed: " + textStatus + (errorThrown ? " - " + errorThrown : ""),unsafe:false}]);
     }
 });
 ```

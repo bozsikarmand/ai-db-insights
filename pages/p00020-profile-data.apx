@@ -236,14 +236,14 @@ apex.server.process("SAVE_PROFILE_CB", { pageItems: "#P20FIRST_NAME, #P20MIDDLE_
     dataType: "json",
     success: function(data) {
         if (data && data.error) {
-            apex.message.alert("Failed: " + data.error);
+            apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
             return;
         }
         apex.item("P20SAVE_MSG").refresh();
-        apex.message.alert("Profile saved via lib_profile_pkg.");
+        apex.message.showPageSuccess("Profile saved via lib_profile_pkg.");
     },
     error: function(jqXHR, textStatus) {
-        apex.message.alert("Failed: " + textStatus);
+        apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
     }
 });
 ```

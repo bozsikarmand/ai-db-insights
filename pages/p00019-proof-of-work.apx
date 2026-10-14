@@ -163,15 +163,15 @@ apex.server.process("ALTCHA_CREATE_CB", null, {
     dataType: "json",
     success: function(data) {
         if (data && data.error) {
-            apex.message.alert("Failed: " + data.error);
+            apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
             return;
         }
         apex.item("P19_ALT_CHALLENGE").refresh();
         apex.item("P19_ALT_RESULT").refresh();
-        apex.message.alert("Challenge created.");
+        apex.message.showPageSuccess("Challenge created.");
     },
     error: function(jqXHR, textStatus) {
-        apex.message.alert("Failed: " + textStatus);
+        apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
     }
 });
 ```
@@ -201,14 +201,14 @@ apex.server.process("ALTCHA_SOLVE_CB", null, {
     dataType: "json",
     success: function(data) {
         if (data && data.error) {
-            apex.message.alert("Failed: " + data.error);
+            apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
             return;
         }
         apex.item("P19_ALT_RESULT").refresh();
-        apex.message.alert("PoW solved and verified.");
+        apex.message.showPageSuccess("PoW solved and verified.");
     },
     error: function(jqXHR, textStatus) {
-        apex.message.alert("Failed: " + textStatus);
+        apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
     }
 });
 ```

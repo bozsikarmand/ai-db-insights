@@ -146,14 +146,14 @@ apex.server.process("BREACH_CB", { pageItems: "#P18_BREACH_PW" }, {
     dataType: "json",
     success: function(data) {
         if (data && data.error) {
-            apex.message.alert("Failed: " + data.error);
+            apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
             return;
         }
         apex.item("P18_BREACH_RESULT").refresh();
-        apex.message.alert("Breach check done.");
+        apex.message.showPageSuccess("Breach check done.");
     },
     error: function(jqXHR, textStatus) {
-        apex.message.alert("Failed: " + textStatus);
+        apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
     }
 });
 ```

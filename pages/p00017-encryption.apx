@@ -193,15 +193,15 @@ apex.server.process("ENCRYPT_CB", { pageItems: "#P17_SECRET, #P17_KEY" }, {
     dataType: "json",
     success: function(data) {
         if (data && data.error) {
-            apex.message.alert("Failed: " + data.error);
+            apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
             return;
         }
         apex.item("P17_ENC").refresh();
         apex.item("P17_DEC").refresh();
-        apex.message.alert("Encrypted.");
+        apex.message.showPageSuccess("Encrypted.");
     },
     error: function(jqXHR, textStatus) {
-        apex.message.alert("Failed: " + textStatus);
+        apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
     }
 });
 ```
@@ -231,14 +231,14 @@ apex.server.process("DECRYPT_CB", { pageItems: "#P17_KEY" }, {
     dataType: "json",
     success: function(data) {
         if (data && data.error) {
-            apex.message.alert("Failed: " + data.error);
+            apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
             return;
         }
         apex.item("P17_DEC").refresh();
-        apex.message.alert("Decrypted.");
+        apex.message.showPageSuccess("Decrypted.");
     },
     error: function(jqXHR, textStatus) {
-        apex.message.alert("Failed: " + textStatus);
+        apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
     }
 });
 ```

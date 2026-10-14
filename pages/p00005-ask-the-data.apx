@@ -415,18 +415,18 @@ apex.server.process("ASK_CB", { pageItems: "#P5_QUESTION" }, {
     success: function(data) {
         sp$.remove();
         if (data && data.error) {
-            apex.message.alert("Failed: " + data.error);
+            apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
             return;
         }
         ["ai-results", "ai-answer", "ai-error", "generated-sql"].forEach(function(id) {
             var r = apex.region(id);
             if (r) { r.refresh(); }
         });
-        apex.message.alert("Question processed.");
+        apex.message.showPageSuccess("Question processed.");
     },
     error: function(jqXHR, textStatus) {
         sp$.remove();
-        apex.message.alert("Failed: " + textStatus);
+        apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
     }
 });
 ```
