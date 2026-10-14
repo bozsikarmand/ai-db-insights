@@ -28,10 +28,10 @@ create or replace package ai_login_util as
   -- the 6-digit TOTP code
   function authenticate_mfa_challenge(p_username in varchar2, p_password in varchar2) return boolean;
 
-  -- tenant setting LOGIN_MODE: 'standard' (default) or 'simplified'
-  function login_mode return varchar2;
-  function simplified_login return boolean;
-  procedure save_login_mode(p_mode in varchar2);
+  -- per-user passwordless sign-in opt-in (ai_user_prefs); passwordless is
+  -- only offered to accounts with MFA on - the TOTP is the single factor
+  function passwordless_enabled(p_user_id in number) return boolean;
+  procedure set_passwordless(p_user_id in number, p_on in boolean);
 
   -- session-level MFA verification (lib_mfa_pkg wrappers, apex session based)
   procedure mark_session_verified;
@@ -91,24 +91,31 @@ create or replace package body ai_login_util as
     return validate_totp(p_username, p_password) = 1;
   end authenticate_mfa_challenge;
 
-  function login_mode return varchar2 is
+  function passwordless_enabled(p_user_id in number) return boolean is
+    l_v varchar2(10);
   begin
-    return lower(nvl(lib_settings_pkg.get_setting(1, 'LOGIN_MODE', 'standard'), 'standard'));
-  end login_mode;
+    select pref_value into l_v
+      from ai_user_prefs
+     where user_id = p_user_id
+       and pref_key = 'login.passwordless';
+    return l_v = 'Y';
+  exception
+    when no_data_found then
+      return false;
+  end passwordless_enabled;
 
-  function simplified_login return boolean is
+  procedure set_passwordless(p_user_id in number, p_on in boolean) is
   begin
-    return login_mode = 'simplified';
-  end simplified_login;
-
-  procedure save_login_mode(p_mode in varchar2) is
-  begin
-    if p_mode = 'Y' or lower(p_mode) = 'simplified' then
-      lib_settings_pkg.set_setting(1, 'LOGIN_MODE', 'simplified');
-    else
-      lib_settings_pkg.set_setting(1, 'LOGIN_MODE', 'standard');
-    end if;
-  end save_login_mode;
+    merge into ai_user_prefs t
+    using (select p_user_id user_id, 'login.passwordless' pref_key from dual) s
+       on (t.user_id = s.user_id and t.pref_key = s.pref_key)
+     when matched then
+       update set pref_value = case when p_on then 'Y' else null end,
+                  updated_date = sysdate
+     when not matched then
+       insert (user_id, pref_key, pref_value, updated_date)
+       values (p_user_id, 'login.passwordless', case when p_on then 'Y' else null end, sysdate);
+  end set_passwordless;
 
   procedure mark_session_verified is
     -- autonomous: a redirect (apex_util.redirect_url) rolls the page

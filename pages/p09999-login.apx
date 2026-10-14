@@ -102,7 +102,7 @@ page 9999 (
 
                   apex_util.set_session_state('G_LOGIN_USER', lower(:P9999_USERNAME));
 
-                  if ai_login_util.simplified_login
+                  if ai_login_util.passwordless_enabled(l_user_id)
                      and ai_login_util.user_has_mfa(lower(:P9999_USERNAME)) then
                     -- simplified sign-in: passwordless, straight to the MFA
                     -- challenge; ai_auth_config selects the challenge scheme

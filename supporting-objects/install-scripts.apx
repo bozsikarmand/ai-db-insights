@@ -1,3 +1,12 @@
+installScript ai-user-prefs (
+    execution {
+        sequence: 24
+    }
+    script {
+        contentFile: ai-user-prefs.sql
+    }
+)
+
 installScript ai-login-util (
     execution {
         sequence: 25

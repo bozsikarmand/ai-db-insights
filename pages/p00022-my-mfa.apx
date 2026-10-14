@@ -120,6 +120,31 @@ window.checkMfaActive();
         }
     )
 
+    pageItem P22PWLESS (
+        type: checkbox
+        label {
+            label: Sign in with email + authenticator code only (no password)
+        }
+        layout {
+            sequence: 10
+            region: @pwless
+            slot: regionBody
+        }
+        appearance {
+            template: @/hidden
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P22PWLESS_MSG (
+        type: hidden
+        layout {
+            sequence: 20
+            region: @pwless
+            slot: regionBody
+        }
+    )
+
     pageItem P22MFA_CODE (
         type: textField
         label {
@@ -256,6 +281,93 @@ window.checkMfaActive();
         }
     )
 
+    region pwless (
+        name: Passwordless Sign-in
+        title: Passwordless sign-in (per-user setting)
+        type: staticContent
+        layout {
+            sequence: 16
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        source {
+            htmlCode: <p>When enabled, your sign-in is <strong>email -> 6-digit code only</strong> - no password page. The TOTP from your authenticator is the single factor, so it only makes sense together with MFA. Stored per user in <strong>ai_user_prefs</strong>, checked by the login flow via <strong>ai_login_util</strong>.</p>
+        }
+    )
+
+    region pwless-buttons (
+        name: Passwordless Buttons
+        type: staticContent
+        layout {
+            sequence: 17
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            excludeTitleFromTranslation: false
+            htmlDomId: pwless-buttons
+        }
+    )
+
+    region pwless-msg (
+        name: Passwordless Status
+        type: dynamicContent
+        source {
+            language: plsql
+            plsqlFunctionBody:
+                ```plsql
+                declare
+                  l_v varchar2(4000);
+                begin
+                  l_v := v('P22PWLESS_MSG');
+                  if l_v is not null then
+                    if l_v like 'ERROR%' then
+                      return '<div style="margin:8px 0 0 0;padding:10px 14px;border-radius:6px;background-color:#fff0f0;border:1px solid #f5c6c6;color:#a11212;font-size:13px;">' || apex_escape.html(l_v) || '</div>';
+                    end if;
+                    return '<div style="margin:8px 0 0 0;padding:10px 14px;border-radius:6px;background-color:#f0f9f0;border:1px solid #c6e8c6;color:#1e6b1e;font-size:13px;">' || apex_escape.html(l_v) || '</div>';
+                  end if;
+                  return null;
+                end;
+                ```
+        }
+        layout {
+            sequence: 18
+            slot: body
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            excludeTitleFromTranslation: false
+            htmlDomId: pwless-msg
+        }
+    )
+
+    button save-pwless (
+        buttonName: SAVE_PWLESS
+        label: Save sign-in preference
+        layout {
+            sequence: 10
+            region: @pwless-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+        }
+    )
+
     button mfa-generate (
         buttonName: MFA_GENERATE
         label: Generate secret
@@ -289,6 +401,45 @@ window.checkMfaActive();
         behavior {
             action: definedByDynamicAction
         }
+    )
+
+    dynamicAction da-save-pwless (
+        name: save passwordless preference
+        execution {
+            sequence: 15
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @save-pwless
+        }
+        action save-pwless-call (
+            action: executeJsCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                jsCode: ```javascript
+apex.server.process("SAVE_PWLESS_CB", {
+    pageItems: "#P22PWLESS"
+}, {
+    dataType: "json",
+    success: function(data) {
+        if (data && data.error) {
+            apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
+            return;
+        }
+        var r = apex.region("pwless-msg"); if (r) { r.refresh(); }
+        apex.message.showPageSuccess("Sign-in preference saved.");
+    },
+    error: function(jqXHR, textStatus) {
+        apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
+    }
+});
+```
+            }
+        )
     )
 
     dynamicAction da-mfa-generate (
@@ -410,6 +561,77 @@ apex.server.process("MFA_CONFIRM_CB", { pageItems: "#P22MFA_CODE" }, {
         }
         advanced {
             executionMappingIdentifier: 47110401000000001099
+        }
+    )
+
+    process load-pwless (
+        name: Load passwordless preference
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                begin
+                  if ai_login_util.passwordless_enabled(to_number(v('G_USER_ID'))) then
+                    :P22PWLESS := 'Y';
+                  else
+                    :P22PWLESS := null;
+                  end if;
+                exception
+                  when others then null;
+                end;
+                ```
+        }
+        execution {
+            sequence: 15
+            point: beforeHeader
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000002011
+        }
+    )
+
+    process save-pwless-cb (
+        name: SAVE_PWLESS_CB
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                  l_err varchar2(400);
+                begin
+                  begin
+                    ai_login_util.set_passwordless(
+                      to_number(v('G_USER_ID')),
+                      :P22PWLESS = 'Y');
+                    apex_util.set_session_state('P22PWLESS_MSG',
+                      'Sign-in preference saved: ' ||
+                      case when :P22PWLESS = 'Y'
+                           then 'passwordless (email + code)'
+                           else 'standard (email + password' ||
+                                case when ai_login_util.user_has_mfa(v('APP_USER'))
+                                     then ' + code' end || ')'
+                      end || '.');
+                  exception
+                    when others then
+                      apex_util.set_session_state('P22PWLESS_MSG', 'ERROR: ' || substr(sqlerrm, 1, 200));
+                  end;
+                  if v('P22PWLESS_MSG') like 'ERROR%' then l_err := v('P22PWLESS_MSG'); end if;
+                  apex_json.open_object;
+                  if l_err is not null then
+                    apex_json.write('error', l_err);
+                  else
+                    apex_json.write('ok', 'Y');
+                  end if;
+                  apex_json.close_object;
+                end;
+                ```
+        }
+        execution {
+            sequence: 30
+            point: ajaxCallback
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000002012
         }
     )
 
