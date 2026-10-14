@@ -2,6 +2,10 @@ page 13 (
     name: Access Control
     alias: ACCESS-CONTROL
     title: Access Control
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
     appearance {
         pageTemplate: @/standard
         templateOptions: #DEFAULT#
@@ -643,7 +647,7 @@ page 13 (
 
 
     dynamicAction da-grant-role (
-        name: Grant role
+        name: grant role
         execution {
             sequence: 10
         }
@@ -652,85 +656,146 @@ page 13 (
             selectionType: button
             button: @grant-role
         }
-        action da-grant-role-run (
-            action: executeServerSideCode
+        action da-grant-role-call (
+            action: executeJsCode
             execution {
                 sequence: 10
                 fireOnInit: false
             }
             settings {
-                itemsToSubmit: P13_USER_ID,P13_ROLE_ID
-                plsqlCode:
-                    ```plsql
-                    begin
-                      lib_rbac_pkg.assign_role(
-                        p_user_id => to_number(:P13_USER_ID),
-                        p_role_id => to_number(:P13_ROLE_ID));
-                      :P13_GRANT_MSG := 'Role granted via lib_rbac_pkg.';
-                    exception
-                      when others then
-                        :P13_GRANT_MSG := 'ERROR: ' || substr(sqlerrm, 1, 200);
-                    end;
-                    ```
-            }
-        )
-        action da-grant-role-refresh (
-            action: refresh
-            execution {
-                sequence: 20
-                fireOnInit: false
-            }
-            affectedElements {
-                selectionType: items
-                items: [P13_GRANT_MSG]
+                jsCode: ```javascript
+apex.server.process("GRANT_ROLE_CB", { pageItems: "#P13_USER_ID, #P13_ROLE_ID" }, {
+    dataType: "json",
+    success: function(data) {
+        if (data && data.error) {
+            apex.message.alert("Failed: " + data.error);
+            return;
+        }
+        apex.item("P13_GRANT_MSG").refresh();
+        apex.message.alert("Role granted via lib_rbac_pkg.");
+    },
+    error: function(jqXHR, textStatus) {
+        apex.message.alert("Failed: " + textStatus);
+    }
+});
+```
             }
         )
     )
     dynamicAction da-save-setting (
-        name: Save tenant setting
+        name: save setting
         execution {
-            sequence: 20
+            sequence: 10
         }
         when {
             event: click
             selectionType: button
             button: @save-setting
         }
-        action da-save-setting-run (
-            action: executeServerSideCode
+        action da-save-setting-call (
+            action: executeJsCode
             execution {
                 sequence: 10
                 fireOnInit: false
             }
             settings {
-                itemsToSubmit: P13_SET_KEY,P13_SET_VALUE
-                plsqlCode:
-                    ```plsql
-                    declare
-                      l_tenant number;
-                    begin
-                      select id into l_tenant from lib_tenants where slug = 'demo-corp';
-                      lib_settings_pkg.set_setting(l_tenant, :P13_SET_KEY, :P13_SET_VALUE);
-                      :P13_SET_MSG := 'Setting saved for tenant demo-corp via lib_settings_pkg.';
-                    exception
-                      when others then
-                        :P13_SET_MSG := 'ERROR: ' || substr(sqlerrm, 1, 200);
-                    end;
-                    ```
-            }
-        )
-        action da-save-setting-refresh (
-            action: refresh
-            execution {
-                sequence: 20
-                fireOnInit: false
-            }
-            affectedElements {
-                selectionType: items
-                items: [P13_SET_MSG]
+                jsCode: ```javascript
+apex.server.process("SAVE_SETTING_CB", { pageItems: "#P13_SET_KEY, #P13_SET_VALUE" }, {
+    dataType: "json",
+    success: function(data) {
+        if (data && data.error) {
+            apex.message.alert("Failed: " + data.error);
+            return;
+        }
+        apex.item("P13_SET_MSG").refresh();
+        apex.message.alert("Setting saved via lib_settings_pkg.");
+    },
+    error: function(jqXHR, textStatus) {
+        apex.message.alert("Failed: " + textStatus);
+    }
+});
+```
             }
         )
     )
+
+    process grant_role_cb (
+        name: GRANT_ROLE_CB
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                  l_err varchar2(400);
+                begin
+                  begin
+                                        lib_rbac_pkg.assign_role(
+                                          p_user_id => to_number(:P13_USER_ID),
+                                          p_role_id => to_number(:P13_ROLE_ID));
+                                        :P13_GRANT_MSG := 'Role granted via lib_rbac_pkg.';
+                                      exception
+                                        when others then
+                                          :P13_GRANT_MSG := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                                      end;
+    if v('P13_GRANT_MSG') like 'ERROR%' then l_err := v('P13_GRANT_MSG'); end if;
+    apex_json.open_object;
+                  if l_err is not null then
+                    apex_json.write('error', l_err);
+                  else
+                    apex_json.write('ok', 'Y');
+                  end if;
+                  apex_json.close_object;
+                end;
+                ```
+        }
+        execution {
+            sequence: 20
+            point: ajaxCallback
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000001014
+        }
+    )
+
+    process save_setting_cb (
+        name: SAVE_SETTING_CB
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                  l_err varchar2(400);
+                begin
+                  declare
+                                        l_tenant number;
+                                      begin
+                                        select id into l_tenant from lib_tenants where slug = 'demo-corp';
+                                        lib_settings_pkg.set_setting(l_tenant, :P13_SET_KEY, :P13_SET_VALUE);
+                                        :P13_SET_MSG := 'Setting saved for tenant demo-corp via lib_settings_pkg.';
+                                      exception
+                                        when others then
+                                          :P13_SET_MSG := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                                      end;
+    if v('P13_SET_MSG') like 'ERROR%' then l_err := v('P13_SET_MSG'); end if;
+    apex_json.open_object;
+                  if l_err is not null then
+                    apex_json.write('error', l_err);
+                  else
+                    apex_json.write('ok', 'Y');
+                  end if;
+                  apex_json.close_object;
+                end;
+                ```
+        }
+        execution {
+            sequence: 20
+            point: ajaxCallback
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000001021
+        }
+    )
+
 
 )
 

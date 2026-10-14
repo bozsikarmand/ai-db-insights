@@ -2,6 +2,10 @@ page 7 (
     name: Question History
     alias: QUESTION-HISTORY
     title: Question History
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
     appearance {
         pageTemplate: @/standard
         templateOptions: #DEFAULT#

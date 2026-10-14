@@ -2,6 +2,10 @@ page 8 (
     name: Orders Calendar
     alias: ORDERS-CALENDAR
     title: Orders Calendar
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
     appearance {
         pageTemplate: @/standard
         templateOptions: #DEFAULT#

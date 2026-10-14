@@ -2,6 +2,10 @@ page 1 (
     name: Home
     alias: HOME
     title: Home
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
     appearance {
         pageTemplate: @/standard
         templateOptions: #DEFAULT#
@@ -374,7 +378,7 @@ page 1 (
 
 
     dynamicAction da-email-report (
-        name: Email sales report
+        name: email report
         execution {
             sequence: 10
         }
@@ -383,66 +387,97 @@ page 1 (
             selectionType: button
             button: @email-report-button
         }
-        action da-email-report-run (
-            action: executeServerSideCode
+        action da-email-report-call (
+            action: executeJsCode
             execution {
                 sequence: 10
                 fireOnInit: false
             }
             settings {
-                itemsToSubmit: P1_REPORT_TO
-                plsqlCode:
-                    ```plsql
-                    declare
-                      l_tpl      number;
-                      l_to       varchar2(300);
-                      l_tenant   number;
-                      l_vars     clob;
-                      l_revenue  number;
-                      l_orders   number;
-                      l_customers number;
-                    begin
-                      select id into l_tpl from lib_email_templates where name = 'sales-report';
-                      select id into l_tenant from lib_tenants where slug = 'demo-corp';
-                      l_to := nvl(:P1_REPORT_TO,
-                                  lib_settings_pkg.get_setting(l_tenant, 'reports.recipient',
-                                    'demo@ai-db-insights.dev'));
-                      select nvl(sum(oi.unit_price * oi.quantity), 0),
-                             (select count(*) from orders),
-                             (select count(*) from customers)
-                        into l_revenue, l_orders, l_customers
-                        from order_items oi;
-                      l_vars := json_object(
-                        'first_name'    value 'Demo',
-                        'revenue'       value to_char(l_revenue, '999G999G999'),
-                        'orders'        value to_char(l_orders),
-                        'customers'     value to_char(l_customers),
-                        'generated_at'  value to_char(systimestamp, 'YYYY-MM-DD HH24:MI'));
-                      lib_email_pkg.send_template_email(
-                        p_template_id => l_tpl,
-                        p_recipient   => l_to,
-                        p_variables   => l_vars,
-                        p_tenant_id   => l_tenant );
-                      :P1_EMAIL_MSG := 'Report queued for ' || l_to || ' via lib_email_pkg (see Outbound Mail).';
-                    exception
-                      when others then
-                        :P1_EMAIL_MSG := 'ERROR: ' || substr(sqlerrm, 1, 200);
-                    end;
-                    ```
-            }
-        )
-        action da-email-report-refresh (
-            action: refresh
-            execution {
-                sequence: 20
-                fireOnInit: false
-            }
-            affectedElements {
-                selectionType: items
-                items: [P1_EMAIL_MSG]
+                jsCode: ```javascript
+apex.server.process("EMAIL_REPORT_CB", { pageItems: "#P1_REPORT_TO" }, {
+    dataType: "json",
+    success: function(data) {
+        if (data && data.error) {
+            apex.message.alert("Failed: " + data.error);
+            return;
+        }
+        apex.item("P1_EMAIL_MSG").refresh();
+        apex.message.alert("Report queued via lib_email_pkg.");
+    },
+    error: function(jqXHR, textStatus) {
+        apex.message.alert("Failed: " + textStatus);
+    }
+});
+```
             }
         )
     )
+
+    process email_report_cb (
+        name: EMAIL_REPORT_CB
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                  l_err varchar2(400);
+                begin
+                  declare
+                                        l_tpl      number;
+                                        l_to       varchar2(300);
+                                        l_tenant   number;
+                                        l_vars     clob;
+                                        l_revenue  number;
+                                        l_orders   number;
+                                        l_customers number;
+                                      begin
+                                        select id into l_tpl from lib_email_templates where name = 'sales-report';
+                                        select id into l_tenant from lib_tenants where slug = 'demo-corp';
+                                        l_to := nvl(:P1_REPORT_TO,
+                                                    lib_settings_pkg.get_setting(l_tenant, 'reports.recipient',
+                                                      'demo@ai-db-insights.dev'));
+                                        select nvl(sum(oi.unit_price * oi.quantity), 0),
+                                               (select count(*) from orders),
+                                               (select count(*) from customers)
+                                          into l_revenue, l_orders, l_customers
+                                          from order_items oi;
+                                        l_vars := json_object(
+                                          'first_name'    value 'Demo',
+                                          'revenue'       value to_char(l_revenue, '999G999G999'),
+                                          'orders'        value to_char(l_orders),
+                                          'customers'     value to_char(l_customers),
+                                          'generated_at'  value to_char(systimestamp, 'YYYY-MM-DD HH24:MI'));
+                                        lib_email_pkg.send_template_email(
+                                          p_template_id => l_tpl,
+                                          p_recipient   => l_to,
+                                          p_variables   => l_vars,
+                                          p_tenant_id   => l_tenant );
+                                        :P1_EMAIL_MSG := 'Report queued for ' || l_to || ' via lib_email_pkg (see Outbound Mail).';
+                                      exception
+                                        when others then
+                                          :P1_EMAIL_MSG := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                                      end;
+    if v('P1_EMAIL_MSG') like 'ERROR%' then l_err := v('P1_EMAIL_MSG'); end if;
+    apex_json.open_object;
+                  if l_err is not null then
+                    apex_json.write('error', l_err);
+                  else
+                    apex_json.write('ok', 'Y');
+                  end if;
+                  apex_json.close_object;
+                end;
+                ```
+        }
+        execution {
+            sequence: 20
+            point: ajaxCallback
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000001000
+        }
+    )
+
 
 )
 

@@ -2,6 +2,10 @@ page 4 (
     name: Customer Orders
     alias: CUSTOMER-ORDERS
     title: Customer Orders
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
     appearance {
         pageTemplate: @/standard
         templateOptions: #DEFAULT#

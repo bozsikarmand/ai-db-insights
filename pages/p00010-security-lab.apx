@@ -2,6 +2,10 @@ page 10 (
     name: Security Lab
     alias: SECURITY-LAB
     title: Security Lab
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
     security {
         authentication: required
         pageAccessProtection: unrestricted

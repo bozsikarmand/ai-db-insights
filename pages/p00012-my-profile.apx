@@ -2,6 +2,10 @@ page 12 (
     name: My Profile
     alias: MY-PROFILE
     title: My Profile
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
     security {
         authentication: required
         pageAccessProtection: unrestricted

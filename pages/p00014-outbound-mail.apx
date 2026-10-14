@@ -2,6 +2,10 @@ page 14 (
     name: Outbound Mail
     alias: OUTBOUND-MAIL
     title: Outbound Mail
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
     appearance {
         pageTemplate: @/standard
         templateOptions: #DEFAULT#

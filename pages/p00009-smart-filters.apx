@@ -2,6 +2,10 @@ page 9 (
     name: Smart Filters
     alias: SMART-FILTERS
     title: Smart Filters
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
     appearance {
         pageTemplate: @/left-side-column
         templateOptions: #DEFAULT#

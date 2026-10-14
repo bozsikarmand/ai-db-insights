@@ -2,6 +2,10 @@ page 22 (
     name: Multi-Factor Auth
     alias: MY-MFA
     title: Multi-Factor Auth
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
     security {
         authentication: required
         pageAccessProtection: unrestricted
@@ -202,7 +206,7 @@ page 22 (
     )
 
     dynamicAction da-mfa-generate (
-        name: Generate TOTP secret
+        name: mfa generate
         execution {
             sequence: 10
         }
@@ -211,117 +215,169 @@ page 22 (
             selectionType: button
             button: @mfa-generate
         }
-        action mfa-generate-run (
-            action: executeServerSideCode
+        action da-mfa-generate-call (
+            action: executeJsCode
             execution {
                 sequence: 10
                 fireOnInit: false
             }
             settings {
-                plsqlCode:
-                    ```plsql
-                    begin
-                      :P22MFA_SECRET := lib_mfa_pkg.generate_secret(16);
-                      :P22MFA_URI := lib_mfa_pkg.format_key_uri(
-                        p_label_accountname => v('APP_USER'),
-                        p_label_issuer      => 'AI-DB-Insights',
-                        p_secret            => :P22MFA_SECRET,
-                        p_issuer            => 'AI-DB-Insights');
-                      :P22MFA_STATUS := 'Secret generated - scan the QR or type the key, then confirm with a code.';
-                    exception
-                      when others then
-                        :P22MFA_STATUS := 'ERROR: ' || substr(sqlerrm, 1, 200);
-                    end;
-                    ```
-            }
-        )
-        action mfa-generate-refresh (
-            action: refresh
-            execution {
-                sequence: 20
-                fireOnInit: false
-            }
-            affectedElements {
-                selectionType: items
-                items: [P22MFA_STATUS, P22MFA_SECRET, P22MFA_URI]
-            }
-        )
-        action mfa-generate-refresh-qr (
-            action: refresh
-            execution {
-                sequence: 30
-                fireOnInit: false
-            }
-            affectedElements {
-                selectionType: region
-                region: @mfa-qr
+                jsCode: ```javascript
+apex.server.process("MFA_GENERATE_CB", null, {
+    dataType: "json",
+    success: function(data) {
+        if (data && data.error) {
+            apex.message.alert("Failed: " + data.error);
+            return;
+        }
+        apex.item("P22MFA_STATUS").refresh();
+        apex.item("P22MFA_SECRET").refresh();
+        apex.item("P22MFA_URI").refresh();
+        apex.region("mfa-qr").refresh();
+        apex.message.alert("TOTP secret generated.");
+    },
+    error: function(jqXHR, textStatus) {
+        apex.message.alert("Failed: " + textStatus);
+    }
+});
+```
             }
         )
     )
 
     dynamicAction da-mfa-confirm (
-        name: Enable MFA
+        name: mfa confirm
         execution {
-            sequence: 20
+            sequence: 10
         }
         when {
             event: click
             selectionType: button
             button: @mfa-confirm
         }
-        action mfa-confirm-run (
-            action: executeServerSideCode
+        action da-mfa-confirm-call (
+            action: executeJsCode
             execution {
                 sequence: 10
                 fireOnInit: false
             }
             settings {
-                itemsToSubmit: P22MFA_CODE
-                plsqlCode:
-                    ```plsql
-                    declare
-                      l_ok      number;
-                      l_auth_id number;
-                    begin
-                      l_ok := lib_mfa_pkg.validate_otp(:P22MFA_SECRET, to_number(:P22MFA_CODE));
-                      if l_ok = 1 then
-                        l_auth_id := lib_mfa_pkg.add_authenticator(to_number(v('G_USER_ID')), :P22MFA_SECRET);
-                        :P22MFA_STATUS := 'MFA enabled via lib_mfa_pkg.';
-                        :P22MFA_SECRET := null;
-                        :P22MFA_URI := null;
-                        :P22MFA_CODE := null;
-                      else
-                        :P22MFA_STATUS := 'Invalid code, MFA not enabled.';
-                      end if;
-                    exception
-                      when others then
-                        :P22MFA_STATUS := 'ERROR: ' || substr(sqlerrm, 1, 200);
-                    end;
-                    ```
-            }
-        )
-        action mfa-confirm-refresh (
-            action: refresh
-            execution {
-                sequence: 20
-                fireOnInit: false
-            }
-            affectedElements {
-                selectionType: items
-                items: [P22MFA_STATUS, P22MFA_SECRET, P22MFA_URI, P22MFA_CODE]
-            }
-        )
-        action mfa-confirm-refresh-qr (
-            action: refresh
-            execution {
-                sequence: 30
-                fireOnInit: false
-            }
-            affectedElements {
-                selectionType: region
-                region: @mfa-qr
+                jsCode: ```javascript
+apex.server.process("MFA_CONFIRM_CB", { pageItems: "#P22MFA_CODE" }, {
+    dataType: "json",
+    success: function(data) {
+        if (data && data.error) {
+            apex.message.alert("Failed: " + data.error);
+            return;
+        }
+        apex.item("P22MFA_STATUS").refresh();
+        apex.item("P22MFA_SECRET").refresh();
+        apex.item("P22MFA_URI").refresh();
+        apex.item("P22MFA_CODE").refresh();
+        apex.region("mfa-qr").refresh();
+        apex.message.alert("MFA enabled via lib_mfa_pkg.");
+    },
+    error: function(jqXHR, textStatus) {
+        apex.message.alert("Failed: " + textStatus);
+    }
+});
+```
             }
         )
     )
+
+    process mfa_generate_cb (
+        name: MFA_GENERATE_CB
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                  l_err varchar2(400);
+                begin
+                  begin
+                                        :P22MFA_SECRET := lib_mfa_pkg.generate_secret(16);
+                                        :P22MFA_URI := lib_mfa_pkg.format_key_uri(
+                                          p_label_accountname => v('APP_USER'),
+                                          p_label_issuer      => 'AI-DB-Insights',
+                                          p_secret            => :P22MFA_SECRET,
+                                          p_issuer            => 'AI-DB-Insights');
+                                        :P22MFA_STATUS := 'Secret generated - scan the QR or type the key, then confirm with a code.';
+                                      exception
+                                        when others then
+                                          :P22MFA_STATUS := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                                      end;
+    if v('P22MFA_STATUS') like 'ERROR%' then l_err := v('P22MFA_STATUS'); end if;
+    if v('P22MFA_SECRET') like 'ERROR%' then l_err := v('P22MFA_SECRET'); end if;
+    if v('P22MFA_URI') like 'ERROR%' then l_err := v('P22MFA_URI'); end if;
+    apex_json.open_object;
+                  if l_err is not null then
+                    apex_json.write('error', l_err);
+                  else
+                    apex_json.write('ok', 'Y');
+                  end if;
+                  apex_json.close_object;
+                end;
+                ```
+        }
+        execution {
+            sequence: 20
+            point: ajaxCallback
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000001098
+        }
+    )
+
+    process mfa_confirm_cb (
+        name: MFA_CONFIRM_CB
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                  l_err varchar2(400);
+                begin
+                  declare
+                                        l_ok      number;
+                                        l_auth_id number;
+                                      begin
+                                        l_ok := lib_mfa_pkg.validate_otp(:P22MFA_SECRET, to_number(:P22MFA_CODE));
+                                        if l_ok = 1 then
+                                          l_auth_id := lib_mfa_pkg.add_authenticator(to_number(v('G_USER_ID')), :P22MFA_SECRET);
+                                          :P22MFA_STATUS := 'MFA enabled via lib_mfa_pkg.';
+                                          :P22MFA_SECRET := null;
+                                          :P22MFA_URI := null;
+                                          :P22MFA_CODE := null;
+                                        else
+                                          :P22MFA_STATUS := 'Invalid code, MFA not enabled.';
+                                        end if;
+                                      exception
+                                        when others then
+                                          :P22MFA_STATUS := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                                      end;
+    if v('P22MFA_STATUS') like 'ERROR%' then l_err := v('P22MFA_STATUS'); end if;
+    if v('P22MFA_SECRET') like 'ERROR%' then l_err := v('P22MFA_SECRET'); end if;
+    if v('P22MFA_URI') like 'ERROR%' then l_err := v('P22MFA_URI'); end if;
+    if v('P22MFA_CODE') like 'ERROR%' then l_err := v('P22MFA_CODE'); end if;
+    apex_json.open_object;
+                  if l_err is not null then
+                    apex_json.write('error', l_err);
+                  else
+                    apex_json.write('ok', 'Y');
+                  end if;
+                  apex_json.close_object;
+                end;
+                ```
+        }
+        execution {
+            sequence: 20
+            point: ajaxCallback
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000001105
+        }
+    )
+
 
 )

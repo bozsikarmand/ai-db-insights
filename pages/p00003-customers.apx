@@ -2,6 +2,10 @@ page 3 (
     name: Customers
     alias: CUSTOMERS
     title: Customer 360
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
     appearance {
         pageTemplate: @/standard
         templateOptions: #DEFAULT#

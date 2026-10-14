@@ -2,6 +2,10 @@ page 17 (
     name: Encryption
     alias: ENCRYPTION
     title: Encryption
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
     security {
         authentication: required
         pageAccessProtection: unrestricted
@@ -168,7 +172,7 @@ page 17 (
     )
 
     dynamicAction da-encrypt (
-        name: Encrypt text
+        name: encrypt
         execution {
             sequence: 10
         }
@@ -177,89 +181,152 @@ page 17 (
             selectionType: button
             button: @encrypt-button
         }
-        action encrypt-run (
-            action: executeServerSideCode
+        action da-encrypt-call (
+            action: executeJsCode
             execution {
                 sequence: 10
                 fireOnInit: false
             }
             settings {
-                itemsToSubmit: P17_SECRET,P17_KEY
-                plsqlCode:
-                    ```plsql
-                    begin
-                      :P17_ENC := lib_crypto_pkg.encrypt(:P17_SECRET, :P17_KEY);
-                      :P17_DEC := null;
-                      lib_log_pkg.log_user_events(
-                        p_session_id => :APP_SESSION,
-                        p_page       => 'security-lab',
-                        p_action     => 'ENCRYPT',
-                        p_details    => 'len=' || length(nvl(:P17_SECRET, 'x')) );
-                    exception
-                      when others then
-                        :P17_ENC := 'ERROR: ' || substr(sqlerrm, 1, 200);
-                    end;
-                    ```
-            }
-        )
-        action encrypt-refresh (
-            action: refresh
-            execution {
-                sequence: 20
-                fireOnInit: false
-            }
-            affectedElements {
-                selectionType: items
-                items: [P17_ENC, P17_DEC]
+                jsCode: ```javascript
+apex.server.process("ENCRYPT_CB", { pageItems: "#P17_SECRET, #P17_KEY" }, {
+    dataType: "json",
+    success: function(data) {
+        if (data && data.error) {
+            apex.message.alert("Failed: " + data.error);
+            return;
+        }
+        apex.item("P17_ENC").refresh();
+        apex.item("P17_DEC").refresh();
+        apex.message.alert("Encrypted.");
+    },
+    error: function(jqXHR, textStatus) {
+        apex.message.alert("Failed: " + textStatus);
+    }
+});
+```
             }
         )
     )
 
     dynamicAction da-decrypt (
-        name: Decrypt text
+        name: decrypt
         execution {
-            sequence: 20
+            sequence: 10
         }
         when {
             event: click
             selectionType: button
             button: @decrypt-button
         }
-        action decrypt-run (
-            action: executeServerSideCode
+        action da-decrypt-call (
+            action: executeJsCode
             execution {
                 sequence: 10
                 fireOnInit: false
             }
             settings {
-                itemsToSubmit: P17_KEY
-                plsqlCode:
-                    ```plsql
-                    begin
-                      :P17_DEC := lib_crypto_pkg.decrypt(:P17_ENC, :P17_KEY);
-                      lib_log_pkg.log_user_events(
-                        p_session_id => :APP_SESSION,
-                        p_page       => 'security-lab',
-                        p_action     => 'DECRYPT',
-                        p_details    => null );
-                    exception
-                      when others then
-                        :P17_DEC := 'ERROR: ' || substr(sqlerrm, 1, 200);
-                    end;
-                    ```
-            }
-        )
-        action decrypt-refresh (
-            action: refresh
-            execution {
-                sequence: 20
-                fireOnInit: false
-            }
-            affectedElements {
-                selectionType: items
-                items: [P17_DEC]
+                jsCode: ```javascript
+apex.server.process("DECRYPT_CB", { pageItems: "#P17_KEY" }, {
+    dataType: "json",
+    success: function(data) {
+        if (data && data.error) {
+            apex.message.alert("Failed: " + data.error);
+            return;
+        }
+        apex.item("P17_DEC").refresh();
+        apex.message.alert("Decrypted.");
+    },
+    error: function(jqXHR, textStatus) {
+        apex.message.alert("Failed: " + textStatus);
+    }
+});
+```
             }
         )
     )
+
+    process encrypt_cb (
+        name: ENCRYPT_CB
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                  l_err varchar2(400);
+                begin
+                  begin
+                                        :P17_ENC := lib_crypto_pkg.encrypt(:P17_SECRET, :P17_KEY);
+                                        :P17_DEC := null;
+                                        lib_log_pkg.log_user_events(
+                                          p_session_id => :APP_SESSION,
+                                          p_page       => 'security-lab',
+                                          p_action     => 'ENCRYPT',
+                                          p_details    => 'len=' || length(nvl(:P17_SECRET, 'x')) );
+                                      exception
+                                        when others then
+                                          :P17_ENC := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                                      end;
+    if v('P17_ENC') like 'ERROR%' then l_err := v('P17_ENC'); end if;
+    if v('P17_DEC') like 'ERROR%' then l_err := v('P17_DEC'); end if;
+    apex_json.open_object;
+                  if l_err is not null then
+                    apex_json.write('error', l_err);
+                  else
+                    apex_json.write('ok', 'Y');
+                  end if;
+                  apex_json.close_object;
+                end;
+                ```
+        }
+        execution {
+            sequence: 20
+            point: ajaxCallback
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000001049
+        }
+    )
+
+    process decrypt_cb (
+        name: DECRYPT_CB
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                  l_err varchar2(400);
+                begin
+                  begin
+                                        :P17_DEC := lib_crypto_pkg.decrypt(:P17_ENC, :P17_KEY);
+                                        lib_log_pkg.log_user_events(
+                                          p_session_id => :APP_SESSION,
+                                          p_page       => 'security-lab',
+                                          p_action     => 'DECRYPT',
+                                          p_details    => null );
+                                      exception
+                                        when others then
+                                          :P17_DEC := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                                      end;
+    if v('P17_DEC') like 'ERROR%' then l_err := v('P17_DEC'); end if;
+    apex_json.open_object;
+                  if l_err is not null then
+                    apex_json.write('error', l_err);
+                  else
+                    apex_json.write('ok', 'Y');
+                  end if;
+                  apex_json.close_object;
+                end;
+                ```
+        }
+        execution {
+            sequence: 20
+            point: ajaxCallback
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000001056
+        }
+    )
+
 
 )

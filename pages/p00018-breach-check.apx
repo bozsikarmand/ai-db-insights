@@ -2,6 +2,10 @@ page 18 (
     name: Breach Check
     alias: BREACH-CHECK
     title: Breach Check
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
     security {
         authentication: required
         pageAccessProtection: unrestricted
@@ -121,7 +125,7 @@ page 18 (
     )
 
     dynamicAction da-breach (
-        name: Check password against HIBP
+        name: breach
         execution {
             sequence: 10
         }
@@ -130,46 +134,77 @@ page 18 (
             selectionType: button
             button: @breach-button
         }
-        action breach-run (
-            action: executeServerSideCode
+        action da-breach-call (
+            action: executeJsCode
             execution {
                 sequence: 10
                 fireOnInit: false
             }
             settings {
-                itemsToSubmit: P18_BREACH_PW
-                plsqlCode:
-                    ```plsql
-                    declare
-                      l_count number;
-                    begin
-                      l_count := lib_hibp_pkg.get_password_breach_count(:P18_BREACH_PW);
-                      :P18_BREACH_RESULT := case
-                        when l_count > 0 then 'FOUND: ' || l_count || ' known breaches (k-anonymity range query).'
-                        else 'Not found in known breaches.' end;
-                      lib_log_pkg.log_user_events(
-                        p_session_id => :APP_SESSION,
-                        p_page       => 'security-lab',
-                        p_action     => 'HIBP_CHECK',
-                        p_details    => 'found=' || l_count );
-                    exception
-                      when others then
-                        :P18_BREACH_RESULT := 'ERROR: ' || substr(sqlerrm, 1, 200);
-                    end;
-                    ```
-            }
-        )
-        action breach-refresh (
-            action: refresh
-            execution {
-                sequence: 20
-                fireOnInit: false
-            }
-            affectedElements {
-                selectionType: items
-                items: [P18_BREACH_RESULT]
+                jsCode: ```javascript
+apex.server.process("BREACH_CB", { pageItems: "#P18_BREACH_PW" }, {
+    dataType: "json",
+    success: function(data) {
+        if (data && data.error) {
+            apex.message.alert("Failed: " + data.error);
+            return;
+        }
+        apex.item("P18_BREACH_RESULT").refresh();
+        apex.message.alert("Breach check done.");
+    },
+    error: function(jqXHR, textStatus) {
+        apex.message.alert("Failed: " + textStatus);
+    }
+});
+```
             }
         )
     )
+
+    process breach_cb (
+        name: BREACH_CB
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                  l_err varchar2(400);
+                begin
+                  declare
+                                        l_count number;
+                                      begin
+                                        l_count := lib_hibp_pkg.get_password_breach_count(:P18_BREACH_PW);
+                                        :P18_BREACH_RESULT := case
+                                          when l_count > 0 then 'FOUND: ' || l_count || ' known breaches (k-anonymity range query).'
+                                          else 'Not found in known breaches.' end;
+                                        lib_log_pkg.log_user_events(
+                                          p_session_id => :APP_SESSION,
+                                          p_page       => 'security-lab',
+                                          p_action     => 'HIBP_CHECK',
+                                          p_details    => 'found=' || l_count );
+                                      exception
+                                        when others then
+                                          :P18_BREACH_RESULT := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                                      end;
+    if v('P18_BREACH_RESULT') like 'ERROR%' then l_err := v('P18_BREACH_RESULT'); end if;
+    apex_json.open_object;
+                  if l_err is not null then
+                    apex_json.write('error', l_err);
+                  else
+                    apex_json.write('ok', 'Y');
+                  end if;
+                  apex_json.close_object;
+                end;
+                ```
+        }
+        execution {
+            sequence: 20
+            point: ajaxCallback
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000001063
+        }
+    )
+
 
 )

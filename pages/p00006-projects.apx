@@ -2,6 +2,10 @@ page 6 (
     name: Projects
     alias: PROJECTS
     title: Projects
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
     appearance {
         pageTemplate: @/standard
         templateOptions: #DEFAULT#

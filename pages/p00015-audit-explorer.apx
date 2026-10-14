@@ -2,6 +2,10 @@ page 15 (
     name: Audit Explorer
     alias: AUDIT-EXPLORER
     title: Audit Explorer
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
     appearance {
         pageTemplate: @/standard
         templateOptions: #DEFAULT#

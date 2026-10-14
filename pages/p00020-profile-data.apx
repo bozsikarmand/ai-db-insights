@@ -2,6 +2,10 @@ page 20 (
     name: Profile Data
     alias: PROFILE-DATA
     title: Profile Data
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
     security {
         authentication: required
         pageAccessProtection: unrestricted
@@ -211,7 +215,7 @@ page 20 (
     )
 
     dynamicAction da-save-profile (
-        name: Save profile
+        name: save profile
         execution {
             sequence: 10
         }
@@ -220,35 +224,29 @@ page 20 (
             selectionType: button
             button: @save-profile
         }
-        action save-profile-run (
-            action: executeServerSideCode
+        action da-save-profile-call (
+            action: executeJsCode
             execution {
                 sequence: 10
                 fireOnInit: false
             }
             settings {
-                itemsToSubmit: P20FIRST_NAME,P20MIDDLE_NAME,P20LAST_NAME,P20LOCALE
-                plsqlCode:
-                    ```plsql
-                    begin
-                      lib_profile_pkg.apex_save_my_profile('P20');
-                      :P20SAVE_MSG := 'Profile saved via lib_profile_pkg.';
-                    exception
-                      when others then
-                        :P20SAVE_MSG := 'ERROR: ' || substr(sqlerrm, 1, 200);
-                    end;
-                    ```
-            }
-        )
-        action save-profile-refresh (
-            action: refresh
-            execution {
-                sequence: 20
-                fireOnInit: false
-            }
-            affectedElements {
-                selectionType: items
-                items: [P20SAVE_MSG]
+                jsCode: ```javascript
+apex.server.process("SAVE_PROFILE_CB", { pageItems: "#P20FIRST_NAME, #P20MIDDLE_NAME, #P20LAST_NAME, #P20LOCALE" }, {
+    dataType: "json",
+    success: function(data) {
+        if (data && data.error) {
+            apex.message.alert("Failed: " + data.error);
+            return;
+        }
+        apex.item("P20SAVE_MSG").refresh();
+        apex.message.alert("Profile saved via lib_profile_pkg.");
+    },
+    error: function(jqXHR, textStatus) {
+        apex.message.alert("Failed: " + textStatus);
+    }
+});
+```
             }
         )
     )
@@ -385,5 +383,42 @@ page 20 (
         )
 
     )
+
+    process save_profile_cb (
+        name: SAVE_PROFILE_CB
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                  l_err varchar2(400);
+                begin
+                  begin
+                                        lib_profile_pkg.apex_save_my_profile('P20');
+                                        :P20SAVE_MSG := 'Profile saved via lib_profile_pkg.';
+                                      exception
+                                        when others then
+                                          :P20SAVE_MSG := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                                      end;
+    if v('P20SAVE_MSG') like 'ERROR%' then l_err := v('P20SAVE_MSG'); end if;
+    apex_json.open_object;
+                  if l_err is not null then
+                    apex_json.write('error', l_err);
+                  else
+                    apex_json.write('ok', 'Y');
+                  end if;
+                  apex_json.close_object;
+                end;
+                ```
+        }
+        execution {
+            sequence: 20
+            point: ajaxCallback
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000001084
+        }
+    )
+
 
 )

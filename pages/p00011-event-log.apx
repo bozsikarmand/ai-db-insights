@@ -2,6 +2,10 @@ page 11 (
     name: Event Log
     alias: EVENT-LOG
     title: Event Log
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
     appearance {
         pageTemplate: @/standard
         templateOptions: #DEFAULT#

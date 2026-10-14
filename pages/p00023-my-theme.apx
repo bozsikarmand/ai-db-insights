@@ -2,6 +2,21 @@ page 23 (
     name: Theme Preference
     alias: MY-THEME
     title: Theme Preference
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
+
+    javaScript {
+        executeWhenPageLoads: ```javascript
+var t = localStorage.getItem("ai_theme_saved");
+if (t) {
+    localStorage.removeItem("ai_theme_saved");
+    apex.message.alert("Theme saved: " + t);
+}
+```
+    }
+
     security {
         authentication: required
         pageAccessProtection: unrestricted
@@ -234,14 +249,12 @@ apex.server.process("SAVE_THEME_CB", {
             apex.message.alert("Theme save failed: " + data.error);
             return;
         }
-        // saved server-side. A plain APEX submit re-renders the page (theme
-        // applies) AND makes the selected value the page baseline, so the
-        // unsaved-changes beforeunload guard cannot fire at all.
-        console.log("submitting to render the new theme style");
+        // saved server-side; remember the name, then re-render so the new
+        // theme applies (the toast fires on page load from localStorage).
+        localStorage.setItem("ai_theme_saved", data.name || "Theme");
         apex.page.submit({ request: "X" });
     },
     error: function(jqXHR, textStatus, errorThrown) {
-        console.log("SAVE_THEME_CB error:", jqXHR.responseText);
         apex.message.alert("Theme save failed: " + textStatus + (errorThrown ? " - " + errorThrown : ""));
     }
 });
@@ -251,3 +264,5 @@ apex.server.process("SAVE_THEME_CB", {
     )
 
 )
+
+
