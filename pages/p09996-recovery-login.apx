@@ -1,0 +1,160 @@
+page 9996 (
+    name: Recovery Login
+    alias: RECOVERY-LOGIN
+    title: &APP_TITLE. - Recovery Code
+    appearance {
+        pageTemplate: @/login
+        templateOptions: #DEFAULT#
+    }
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
+    security {
+        authentication: public
+    }
+
+    region app-name (
+        name: Login
+        title: &APP_TITLE.
+        type: staticContent
+        layout {
+            sequence: 10
+            slot: contentBody
+        }
+        appearance {
+            template: @/login
+            templateOptions: #DEFAULT#
+        }
+        image {
+            fileUrl: #APP_FILES#icons/app-icon-512.png
+        }
+    )
+
+    pageItem P9996_USER (
+        type: displayOnly
+        label {
+            label: Account
+            alignment: right
+        }
+        layout {
+            sequence: 10
+            region: @app-name
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/hidden
+            templateOptions: #DEFAULT#
+        }
+        source {
+            type: functionBody
+            language: plsql
+            plsqlFunctionBody:
+                ```plsql
+                begin
+                  return ai_login_util.mfa_subject;
+                end;
+                ```
+        }
+    )
+
+    pageItem P9996_CODE (
+        type: textField
+        label {
+            label: Recovery code
+            alignment: right
+        }
+        layout {
+            sequence: 20
+            region: @app-name
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/hidden
+            templateOptions: #DEFAULT#
+            icon: fa-key
+            width: 30
+            valuePlaceholder: AB3K7MX9Q2
+        }
+        validation {
+            maxLength: 10
+        }
+        advanced {
+            customAttributes: autocomplete="one-time-code" style="text-transform:uppercase"
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    button login (
+        buttonName: LOGIN
+        label: Sign In with Recovery Code
+        layout {
+            sequence: 30
+            region: @app-name
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+        }
+    )
+
+    process login (
+        name: Recovery login
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                  l_subject varchar2(400) := ai_login_util.mfa_subject;
+                  l_user_id number;
+                begin
+                  if l_subject is null or not ai_login_util.user_has_mfa(l_subject) then
+                    -- the page was not reached via a valid sign-in step
+                    apex_util.redirect_url(apex_page.get_url(p_page => 9999, p_clear_cache => '9999'));
+                    return;
+                  end if;
+
+                  select id into l_user_id from lib_users
+                   where email_address = lower(l_subject);
+
+                  if not lib_mfa_pkg.validate_recovery_code(l_user_id, upper(trim(:P9996_CODE))) then
+                    apex_error.add_error(
+                      p_message        => 'Invalid or already used recovery code.',
+                      p_display_location => apex_error.c_inline_in_notification);
+                    return;
+                  end if;
+
+                  if v('G_LOGIN_MODE') = 'passwordless' then
+                    -- the recovery code is the credential; the challenge scheme
+                    -- accepts it via ai_login_util.validate_any_mfa
+                    apex_authentication.login(
+                      p_username => l_subject,
+                      p_password => upper(trim(:P9996_CODE)));
+                  else
+                    -- step-up: the password already signed the user in; the code
+                    -- lifts the session-level MFA requirement
+                    ai_login_util.mark_session_verified;
+                    apex_util.redirect_url(apex_page.get_url(p_page => 1));
+                  end if;
+                end;
+                ```
+        }
+        execution {
+            sequence: 20
+            point: afterSubmit
+        }
+        advanced {
+            executionMappingIdentifier: 3070275942829090
+        }
+    )
+
+)

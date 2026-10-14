@@ -107,6 +107,27 @@ page 9997 (
         }
     )
 
+    button use-recovery (
+        buttonName: USE_RECOVERY
+        label: Use a recovery code
+        layout {
+            sequence: 26
+            region: @app-name
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: redirectThisApp
+            target: {
+                page: 9996
+            }
+            warnOnUnsavedChanges: doNotCheck
+        }
+    )
+
     button send-email-code (
         buttonName: SEND_EMAIL_CODE
         label: Email me a code
