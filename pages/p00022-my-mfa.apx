@@ -155,6 +155,10 @@ page 22 (
             type: itemIsNotNull
             item: P22MFA_URI
         }
+        advanced {
+            excludeTitleFromTranslation: false
+            htmlDomId: mfa-qr
+        }
     )
 
     region mfa-buttons (

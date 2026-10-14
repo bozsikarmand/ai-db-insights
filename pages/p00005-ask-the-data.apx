@@ -40,6 +40,10 @@ page 5 (
             type: itemIsNotNull
             item: P5_ANSWER
         }
+        advanced {
+            excludeTitleFromTranslation: false
+            htmlDomId: ai-answer
+        }
     )
 
     region ai-error (
@@ -71,6 +75,10 @@ page 5 (
             type: itemIsNotNull
             item: P5_ERROR
         }
+        advanced {
+            excludeTitleFromTranslation: false
+            htmlDomId: ai-error
+        }
     )
 
     region ai-results (
@@ -101,6 +109,10 @@ page 5 (
         serverSideCondition {
             type: itemIsNotNull
             item: P5_HTML
+        }
+        advanced {
+            excludeTitleFromTranslation: false
+            htmlDomId: ai-results
         }
     )
 
@@ -272,6 +284,10 @@ page 5 (
         serverSideCondition {
             type: itemIsNotNull
             item: P5_SQL
+        }
+        advanced {
+            excludeTitleFromTranslation: false
+            htmlDomId: generated-sql
         }
     )
 
