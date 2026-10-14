@@ -1,0 +1,159 @@
+page 9997 (
+    name: Login MFA
+    alias: LOGIN-MFA
+    title: &APP_TITLE. - MFA Challenge
+    appearance {
+        pageTemplate: @/login
+        templateOptions: #DEFAULT#
+    }
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
+    security {
+        authentication: public
+    }
+
+    region app-name (
+        name: Login
+        title: &APP_TITLE.
+        type: staticContent
+        layout {
+            sequence: 10
+            slot: contentBody
+        }
+        appearance {
+            template: @/login
+            templateOptions: #DEFAULT#
+        }
+        image {
+            fileUrl: #APP_FILES#icons/app-icon-512.png
+        }
+    )
+
+    pageItem P9997_USER (
+        type: displayOnly
+        label {
+            label: Account
+            alignment: right
+        }
+        layout {
+            sequence: 10
+            region: @app-name
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/hidden
+            templateOptions: #DEFAULT#
+        }
+        source {
+            type: functionBody
+            language: plsql
+            plsqlFunctionBody:
+                ```plsql
+                begin
+                  return ai_login_util.mfa_subject;
+                end;
+                ```
+        }
+    )
+
+    pageItem P9997_CODE (
+        type: textField
+        label {
+            label: 6-digit code
+            alignment: right
+        }
+        layout {
+            sequence: 20
+            region: @app-name
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/hidden
+            templateOptions: #DEFAULT#
+            icon: fa-shield
+            width: 20
+            valuePlaceholder: 123456
+        }
+        validation {
+            maxLength: 6
+        }
+        advanced {
+            customAttributes: autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}"
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    button login (
+        buttonName: LOGIN
+        label: Verify & Sign In
+        layout {
+            sequence: 30
+            region: @app-name
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+        }
+    )
+
+    process login (
+        name: Verify MFA and login
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                  l_subject varchar2(400) := ai_login_util.mfa_subject;
+                begin
+                  if l_subject is null or not ai_login_util.user_has_mfa(l_subject) then
+                    -- the challenge was not reached via a valid sign-in step
+                    apex_util.redirect_url(apex_page.get_url(p_page => 9999, p_clear_cache => '9999'));
+                    return;
+                  end if;
+
+                  if v('G_LOGIN_MODE') = 'passwordless' then
+                    -- passwordless: the TOTP is the credential. ai_auth_config
+                    -- selects the lib-mfa-challenge scheme for this session, so
+                    -- authenticate validates the code; on success APEX logs the
+                    -- user in and ai_post_auth marks the session MFA-verified.
+                    apex_authentication.login(
+                      p_username => l_subject,
+                      p_password => :P9997_CODE);
+                  else
+                    -- step-up: the password already signed the user in; a valid
+                    -- code lifts the session-level MFA requirement and sends
+                    -- the user home (mark_session_verified is autonomous, so
+                    -- the redirect cannot roll it back)
+                    if ai_login_util.validate_totp(l_subject, :P9997_CODE) = 1 then
+                      ai_login_util.mark_session_verified;
+                      apex_util.redirect_url(apex_page.get_url(p_page => 1));
+                    else
+                      apex_error.add_error(
+                        p_message        => 'Invalid authentication code.',
+                        p_display_location => apex_error.c_inline_in_notification);
+                    end if;
+                  end if;
+                end;
+                ```
+        }
+        execution {
+            sequence: 20
+            point: afterSubmit
+        }
+        advanced {
+            executionMappingIdentifier: 3070275942829088
+        }
+    )
+
+)

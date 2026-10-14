@@ -5,6 +5,19 @@ authentication lib-custom (
         authFunctionName: lib_authentication_pkg.authenticate
     }
     loginProcessing {
+        switchInSession: true
+        postAuthenticationProcedureName: ai_post_auth
+    }
+)
+
+authentication lib-mfa-challenge (
+    name: LIB MFA Challenge
+    type: custom
+    settings {
+        authFunctionName: ai_login_util.authenticate_mfa_challenge
+    }
+    loginProcessing {
+        switchInSession: true
         postAuthenticationProcedureName: ai_post_auth
     }
 )
@@ -13,4 +26,3 @@ authentication oracle-apex-accounts (
     name: Oracle APEX Accounts
     type: oracleApexAccounts
 )
-

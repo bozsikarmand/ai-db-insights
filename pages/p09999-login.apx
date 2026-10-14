@@ -1,7 +1,7 @@
 page 9999 (
     name: Login Page
     alias: LOGIN
-    title: &APP_TITLE. - Log In
+    title: &APP_TITLE. - Sign In
     appearance {
         pageTemplate: @/login
         templateOptions: #DEFAULT#
@@ -31,62 +31,10 @@ page 9999 (
         }
     )
 
-    pageItem P9999_PASSWORD (
-        type: password
-        label {
-            label: Password
-            alignment: right
-        }
-        layout {
-            sequence: 20
-            region: @app-name
-            slot: regionBody
-            alignment: left
-        }
-        appearance {
-            template: @/hidden
-            templateOptions: #DEFAULT#
-            icon: fa-key
-            width: 40
-            valuePlaceholder: Password
-        }
-        validation {
-            maxLength: 100
-        }
-        advanced {
-            customAttributes: autocomplete="current-password"
-        }
-        sessionState {
-            storage: request
-        }
-    )
-
-    pageItem P9999_REMEMBER (
-        type: checkbox
-        label {
-            label: Remember username
-            alignment: right
-        }
-        layout {
-            sequence: 30
-            region: @app-name
-            slot: regionBody
-            alignment: left
-        }
-        appearance {
-            template: @/hidden
-            templateOptions: #DEFAULT#
-        }
-        serverSideCondition {
-            type: expression
-            plsqlExpression: apex_authentication.persistent_cookies_enabled
-        }
-    )
-
     pageItem P9999_USERNAME (
         type: textField
         label {
-            label: Username
+            label: Email
             alignment: right
         }
         layout {
@@ -100,7 +48,7 @@ page 9999 (
             templateOptions: #DEFAULT#
             icon: fa-user
             width: 40
-            valuePlaceholder: Username
+            valuePlaceholder: you@example.com
         }
         validation {
             maxLength: 100
@@ -115,9 +63,9 @@ page 9999 (
 
     button login (
         buttonName: LOGIN
-        label: Sign In
+        label: Continue
         layout {
-            sequence: 40
+            sequence: 20
             region: @app-name
             slot: next
         }
@@ -131,123 +79,50 @@ page 9999 (
         }
     )
 
-    process clear-page-s-cache (
-        name: Clear Page(s) Cache
-        type: clearSessionState
-        execution {
-            sequence: 30
-        }
-        advanced {
-            executionMappingIdentifier: 3073906448829089
-        }
-    )
-
-    process get-username-cookie (
-        name: Get Username Cookie
+    process decide-next-step (
+        name: Decide next step
         type: executeCode
         source {
             plsqlCode:
                 ```plsql
-                :P9999_USERNAME := apex_authentication.get_login_username_cookie;
-                :P9999_REMEMBER := case when :P9999_USERNAME is not null then 'Y' end;
+                declare
+                  l_user_id number;
+                begin
+                  begin
+                    select id into l_user_id
+                      from lib_users
+                     where email_address = lower(:P9999_USERNAME);
+                  exception
+                    when no_data_found then
+                      apex_error.add_error(
+                        p_message        => 'No account found for "' || :P9999_USERNAME || '".',
+                        p_display_location => apex_error.c_inline_in_notification);
+                      return;
+                  end;
+
+                  apex_util.set_session_state('G_LOGIN_USER', lower(:P9999_USERNAME));
+
+                  if ai_login_util.simplified_login
+                     and ai_login_util.user_has_mfa(lower(:P9999_USERNAME)) then
+                    -- simplified sign-in: passwordless, straight to the MFA
+                    -- challenge; ai_auth_config selects the challenge scheme
+                    apex_util.set_session_state('G_LOGIN_MODE', 'passwordless');
+                    apex_util.set_session_state('G_MFA_USER', lower(:P9999_USERNAME));
+                    apex_util.redirect_url(apex_page.get_url(p_page => 9997, p_clear_cache => '9997'));
+                  else
+                    apex_util.set_session_state('G_LOGIN_MODE', 'standard');
+                    apex_util.redirect_url(apex_page.get_url(p_page => 9998, p_clear_cache => '9998'));
+                  end if;
+                end;
                 ```
         }
         execution {
-            sequence: 10
-            point: beforeHeader
-        }
-        advanced {
-            executionMappingIdentifier: 3073526297829089
-        }
-    )
-
-    process login (
-        name: Login
-        type: invokeApi
-        invoke {
-            package: APEX_AUTHENTICATION
-            procedureOrFunction: LOGIN
-        }
-        execution {
             sequence: 20
+            point: afterSubmit
         }
         advanced {
             executionMappingIdentifier: 3070275942829086
         }
-
-        parameter p_password (
-            value {
-                type: item
-                item: P9999_PASSWORD
-            }
-            advanced {
-                displaySequence: 2
-            }
-        )
-
-        parameter p_set_persistent_auth (
-            parameter {
-                dataType: boolean
-                hasDefault: true
-            }
-            value {
-                type: apiDefault
-            }
-            advanced {
-                displaySequence: 3
-            }
-        )
-
-        parameter p_username (
-            value {
-                type: item
-                item: P9999_USERNAME
-            }
-            advanced {
-                displaySequence: 1
-            }
-        )
-
-    )
-
-    process set-username-cookie (
-        name: Set Username Cookie
-        type: invokeApi
-        invoke {
-            package: APEX_AUTHENTICATION
-            procedureOrFunction: SEND_LOGIN_USERNAME_COOKIE
-        }
-        execution {
-            sequence: 10
-        }
-        advanced {
-            executionMappingIdentifier: 3072157592829088
-        }
-
-        parameter p_consent (
-            parameter {
-                dataType: boolean
-            }
-            value {
-                type: item
-                item: P9999_REMEMBER
-            }
-            advanced {
-                displaySequence: 2
-            }
-        )
-
-        parameter p_username (
-            value {
-                type: expression
-                plsqlExpression: lower( :P9999_USERNAME )
-            }
-            advanced {
-                displaySequence: 1
-            }
-        )
-
     )
 
 )
-
