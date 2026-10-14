@@ -94,32 +94,20 @@ page 17 (
     )
 
     pageItem P17_ENC (
-        type: displayOnly
-        label {
-            label: Encrypted (use it for decrypt)
-        }
+        type: hidden
         layout {
             sequence: 30
             region: @crypt
             slot: regionBody
         }
-        appearance {
-            template: @/optional-floating
-        }
     )
 
     pageItem P17_DEC (
-        type: displayOnly
-        label {
-            label: Decrypted back
-        }
+        type: hidden
         layout {
             sequence: 40
             region: @crypt
             slot: regionBody
-        }
-        appearance {
-            template: @/optional-floating
         }
     )
 
@@ -133,6 +121,78 @@ page 17 (
         appearance {
             template: @/buttons-container
             templateOptions: #DEFAULT#
+        }
+    )
+
+    region enc-result (
+        name: Encrypted (base64)
+        type: dynamicContent
+        source {
+            language: plsql
+            plsqlFunctionBody:
+                ```plsql
+                declare
+                  l_v varchar2(4000);
+                begin
+                  l_v := v('P17_ENC');
+                  if l_v is not null then
+                    if l_v like 'ERROR%' then
+                      return '<div style="margin:8px 0 0 0;padding:10px 14px;border-radius:6px;background-color:#fff0f0;border:1px solid #f5c6c6;color:#a11212;font-size:13px;">' || apex_escape.html(l_v) || '</div>';
+                    end if;
+                    return '<div style="margin:8px 0 0 0;padding:10px 14px;border-radius:6px;background-color:#f7f7f7;border:1px solid #e0e0e0;font-family:monospace;font-size:12px;word-break:break-all;color:#333;">' || apex_escape.html(l_v) || '</div>';
+                  end if;
+                  return null;
+                end;
+                ```
+        }
+        layout {
+            sequence: 16
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            excludeTitleFromTranslation: false
+            htmlDomId: enc-result
+        }
+    )
+
+    region dec-result (
+        name: Decrypted
+        type: dynamicContent
+        source {
+            language: plsql
+            plsqlFunctionBody:
+                ```plsql
+                declare
+                  l_v varchar2(4000);
+                begin
+                  l_v := v('P17_DEC');
+                  if l_v is not null then
+                    if l_v like 'ERROR%' then
+                      return '<div style="margin:8px 0 0 0;padding:10px 14px;border-radius:6px;background-color:#fff0f0;border:1px solid #f5c6c6;color:#a11212;font-size:13px;">' || apex_escape.html(l_v) || '</div>';
+                    end if;
+                    return '<div style="margin:8px 0 0 0;padding:10px 14px;border-radius:6px;background-color:#f7f7f7;border:1px solid #e0e0e0;font-size:13px;color:#333;">' || apex_escape.html(l_v) || '</div>';
+                  end if;
+                  return null;
+                end;
+                ```
+        }
+        layout {
+            sequence: 17
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            excludeTitleFromTranslation: false
+            htmlDomId: dec-result
         }
     )
 
@@ -189,15 +249,18 @@ page 17 (
             }
             settings {
                 jsCode: ```javascript
-apex.server.process("ENCRYPT_CB", { pageItems: "#P17_SECRET, #P17_KEY" }, {
+apex.server.process("ENCRYPT_CB", {
+        x01: apex.item("P17_SECRET").getValue(),
+        pageItems: "#P17_KEY"
+    }, {
     dataType: "json",
     success: function(data) {
         if (data && data.error) {
             apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
             return;
         }
-        apex.item("P17_ENC").refresh();
-        apex.item("P17_DEC").refresh();
+        var r = apex.region("enc-result"); if (r) { r.refresh(); }
+        var r = apex.region("dec-result"); if (r) { r.refresh(); }
         apex.message.showPageSuccess("Encrypted.");
     },
     error: function(jqXHR, textStatus) {
@@ -234,7 +297,7 @@ apex.server.process("DECRYPT_CB", { pageItems: "#P17_KEY" }, {
             apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
             return;
         }
-        apex.item("P17_DEC").refresh();
+        var r = apex.region("dec-result"); if (r) { r.refresh(); }
         apex.message.showPageSuccess("Decrypted.");
     },
     error: function(jqXHR, textStatus) {
@@ -256,16 +319,16 @@ apex.server.process("DECRYPT_CB", { pageItems: "#P17_KEY" }, {
                   l_err varchar2(400);
                 begin
                   begin
-                                        :P17_ENC := lib_crypto_pkg.encrypt(:P17_SECRET, :P17_KEY);
-                                        :P17_DEC := null;
+                                        apex_util.set_session_state('P17_ENC', lib_crypto_pkg.encrypt(apex_application.g_x01, :P17_KEY));
+                                        apex_util.set_session_state('P17_DEC', null);
                                         lib_log_pkg.log_user_events(
                                           p_session_id => :APP_SESSION,
                                           p_page       => 'security-lab',
                                           p_action     => 'ENCRYPT',
-                                          p_details    => 'len=' || length(nvl(:P17_SECRET, 'x')) );
+                                          p_details    => 'len=' || length(nvl(apex_application.g_x01, 'x')) );
                                       exception
                                         when others then
-                                          :P17_ENC := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                                          apex_util.set_session_state('P17_ENC', 'ERROR: ' || substr(sqlerrm, 1, 200));
                                       end;
     if v('P17_ENC') like 'ERROR%' then l_err := v('P17_ENC'); end if;
     if v('P17_DEC') like 'ERROR%' then l_err := v('P17_DEC'); end if;
@@ -298,7 +361,7 @@ apex.server.process("DECRYPT_CB", { pageItems: "#P17_KEY" }, {
                   l_err varchar2(400);
                 begin
                   begin
-                                        :P17_DEC := lib_crypto_pkg.decrypt(:P17_ENC, :P17_KEY);
+                                        apex_util.set_session_state('P17_DEC', lib_crypto_pkg.decrypt(v('P17_ENC'), :P17_KEY));
                                         lib_log_pkg.log_user_events(
                                           p_session_id => :APP_SESSION,
                                           p_page       => 'security-lab',
@@ -306,7 +369,7 @@ apex.server.process("DECRYPT_CB", { pageItems: "#P17_KEY" }, {
                                           p_details    => null );
                                       exception
                                         when others then
-                                          :P17_DEC := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                                          apex_util.set_session_state('P17_DEC', 'ERROR: ' || substr(sqlerrm, 1, 200));
                                       end;
     if v('P17_DEC') like 'ERROR%' then l_err := v('P17_DEC'); end if;
     apex_json.open_object;

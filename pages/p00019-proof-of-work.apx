@@ -64,32 +64,20 @@ page 19 (
     )
 
     pageItem P19_ALT_CHALLENGE (
-        type: displayOnly
-        label {
-            label: Challenge (algorithm, challenge hash prefix, salt, signature)
-        }
+        type: hidden
         layout {
             sequence: 10
             region: @altcha
             slot: regionBody
         }
-        appearance {
-            template: @/optional-floating
-        }
     )
 
     pageItem P19_ALT_RESULT (
-        type: displayOnly
-        label {
-            label: Result
-        }
+        type: hidden
         layout {
             sequence: 20
             region: @altcha
             slot: regionBody
-        }
-        appearance {
-            template: @/optional-floating
         }
     )
 
@@ -103,6 +91,78 @@ page 19 (
         appearance {
             template: @/buttons-container
             templateOptions: #DEFAULT#
+        }
+    )
+
+    region challenge-json (
+        name: Challenge (algorithm, salt, signature)
+        type: dynamicContent
+        source {
+            language: plsql
+            plsqlFunctionBody:
+                ```plsql
+                declare
+                  l_v varchar2(4000);
+                begin
+                  l_v := v('P19_ALT_CHALLENGE');
+                  if l_v is not null then
+                    if l_v like 'ERROR%' then
+                      return '<div style="margin:8px 0 0 0;padding:10px 14px;border-radius:6px;background-color:#fff0f0;border:1px solid #f5c6c6;color:#a11212;font-size:13px;">' || apex_escape.html(l_v) || '</div>';
+                    end if;
+                    return '<div style="margin:8px 0 0 0;padding:10px 14px;border-radius:6px;background-color:#f7f7f7;border:1px solid #e0e0e0;font-family:monospace;font-size:12px;word-break:break-all;color:#333;">' || apex_escape.html(l_v) || '</div>';
+                  end if;
+                  return null;
+                end;
+                ```
+        }
+        layout {
+            sequence: 16
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            excludeTitleFromTranslation: false
+            htmlDomId: challenge-json
+        }
+    )
+
+    region altcha-result (
+        name: Result
+        type: dynamicContent
+        source {
+            language: plsql
+            plsqlFunctionBody:
+                ```plsql
+                declare
+                  l_v varchar2(4000);
+                begin
+                  l_v := v('P19_ALT_RESULT');
+                  if l_v is not null then
+                    if l_v like 'ERROR%' then
+                      return '<div style="margin:8px 0 0 0;padding:10px 14px;border-radius:6px;background-color:#fff0f0;border:1px solid #f5c6c6;color:#a11212;font-size:13px;">' || apex_escape.html(l_v) || '</div>';
+                    end if;
+                    return '<div style="margin:8px 0 0 0;padding:10px 14px;border-radius:6px;background-color:#f7f7f7;border:1px solid #e0e0e0;font-size:13px;color:#333;">' || apex_escape.html(l_v) || '</div>';
+                  end if;
+                  return null;
+                end;
+                ```
+        }
+        layout {
+            sequence: 17
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            excludeTitleFromTranslation: false
+            htmlDomId: altcha-result
         }
     )
 
@@ -166,8 +226,7 @@ apex.server.process("ALTCHA_CREATE_CB", null, {
             apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
             return;
         }
-        apex.item("P19_ALT_CHALLENGE").refresh();
-        apex.item("P19_ALT_RESULT").refresh();
+        var r = apex.region("altcha-result"); if (r) { r.refresh(); }
         apex.message.showPageSuccess("Challenge created.");
     },
     error: function(jqXHR, textStatus) {
@@ -204,7 +263,7 @@ apex.server.process("ALTCHA_SOLVE_CB", null, {
             apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
             return;
         }
-        apex.item("P19_ALT_RESULT").refresh();
+        var r = apex.region("altcha-result"); if (r) { r.refresh(); }
         apex.message.showPageSuccess("PoW solved and verified.");
     },
     error: function(jqXHR, textStatus) {
@@ -226,14 +285,14 @@ apex.server.process("ALTCHA_SOLVE_CB", null, {
                   l_err varchar2(400);
                 begin
                   begin
-                                        :P19_ALT_CHALLENGE := lib_altcha_pkg.create_challenge_json(
+                                        apex_util.set_session_state('P19_ALT_CHALLENGE', lib_altcha_pkg.create_challenge_json(
                                           p_secret => 'REDACTED_ALTCHA_HMAC_KEY',
                                           p_max_number => 100000,
-                                          p_expiry_secs => 600 );
-                                        :P19_ALT_RESULT := 'Challenge created - solve it (in production the browser JS does the work).';
+                                          p_expiry_secs => 600 ));
+                                        apex_util.set_session_state('P19_ALT_RESULT', 'Challenge created - solve it (in production the browser JS does the work).');
                                       exception
                                         when others then
-                                          :P19_ALT_RESULT := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                                          apex_util.set_session_state('P19_ALT_RESULT', 'ERROR: ' || substr(sqlerrm, 1, 200));
                                       end;
     if v('P19_ALT_CHALLENGE') like 'ERROR%' then l_err := v('P19_ALT_CHALLENGE'); end if;
     if v('P19_ALT_RESULT') like 'ERROR%' then l_err := v('P19_ALT_RESULT'); end if;
@@ -278,7 +337,7 @@ apex.server.process("ALTCHA_SOLVE_CB", null, {
                                         l_payload clob;
                                         l_payload_b64 varchar2(2000);
                                       begin
-                                        apex_json.parse(:P19_ALT_CHALLENGE);
+                                        apex_json.parse(v('P19_ALT_CHALLENGE'));
                                         l_alg  := apex_json.get_varchar2('algorithm');
                                         l_chal := apex_json.get_varchar2('challenge');
                                         l_salt := apex_json.get_varchar2('salt');
@@ -293,7 +352,7 @@ apex.server.process("ALTCHA_SOLVE_CB", null, {
                                           l_num := l_num + 1;
                                         end loop;
                                         if not l_ok then
-                                          :P19_ALT_RESULT := 'No solution found under maxnumber - try a new challenge.';
+                                          apex_util.set_session_state('P19_ALT_RESULT', 'No solution found under maxnumber - try a new challenge.');
                                           return;
                                         end if;
                                         l_payload := '{"algorithm":"' || l_alg || '","challenge":"' || l_chal
@@ -301,10 +360,10 @@ apex.server.process("ALTCHA_SOLVE_CB", null, {
                                           || '","signature":"' || l_sig || '","number":' || l_num || '}';
                                         l_payload_b64 := apex_web_service.blob2clobbase64(to_blob(utl_raw.cast_to_raw(l_payload)));
                                         if lib_altcha_pkg.verify_solution(l_payload_b64, 'REDACTED_ALTCHA_HMAC_KEY') then
-                                          :P19_ALT_RESULT := 'PoW solved at ' || l_num || ' in '
-                                            || ((dbms_utility.get_time - l_t0) * 10) || ' ms - verify OK via lib_altcha_pkg.';
+                                          apex_util.set_session_state('P19_ALT_RESULT', 'PoW solved at ' || l_num || ' in '
+                                            || ((dbms_utility.get_time - l_t0) * 10) || ' ms - verify OK via lib_altcha_pkg.');
                                         else
-                                          :P19_ALT_RESULT := 'Solved at ' || l_num || ' but verify FAILED.';
+                                          apex_util.set_session_state('P19_ALT_RESULT', 'Solved at ' || l_num || ' but verify FAILED.');
                                         end if;
                                         lib_log_pkg.log_user_events(
                                           p_session_id => :APP_SESSION,
@@ -313,7 +372,7 @@ apex.server.process("ALTCHA_SOLVE_CB", null, {
                                           p_details    => 'number=' || l_num );
                                       exception
                                         when others then
-                                          :P19_ALT_RESULT := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                                          apex_util.set_session_state('P19_ALT_RESULT', 'ERROR: ' || substr(sqlerrm, 1, 200));
                                       end;
     if v('P19_ALT_RESULT') like 'ERROR%' then l_err := v('P19_ALT_RESULT'); end if;
     apex_json.open_object;

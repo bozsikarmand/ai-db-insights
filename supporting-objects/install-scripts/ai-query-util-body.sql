@@ -20,9 +20,10 @@ create or replace package body ai_query_util as
     dbms_sql.parse(l_cur, p_sql, dbms_sql.native);
     dbms_sql.describe_columns2(l_cur, l_ncols, l_cols);
 
-    l_html := '<table class="a-Report-report"><thead><tr>';
+    l_html := '<table style="border-collapse:collapse;width:100%;font-size:13px;"><thead><tr style="background-color:#fafafa;">';
     for i in 1 .. l_ncols loop
-      l_html := l_html || '<th>' || apex_escape.html(l_cols(i).col_name) || '</th>';
+      l_html := l_html || '<th style="padding:8px 10px;text-align:left;border-bottom:2px solid #ddd;">'
+        || apex_escape.html(initcap(replace(lower(l_cols(i).col_name), '_', ' '))) || '</th>';
       case l_cols(i).col_type
         when 2   then dbms_sql.define_column(l_cur, i, l_num);
         when 12  then dbms_sql.define_column(l_cur, i, l_d);
@@ -54,7 +55,8 @@ create or replace package body ai_query_util as
           else
             dbms_sql.column_value(l_cur, i, l_vc);
         end case;
-        l_html := l_html || '<td>' || apex_escape.html(l_vc) || '</td>';
+        l_html := l_html || '<td style="padding:6px 10px;border-bottom:1px solid #eee;">'
+          || apex_escape.html(l_vc) || '</td>';
         if l_fetched <= 5 then
           l_sample := l_sample || substr(l_vc, 1, 40) || ' | ';
         end if;

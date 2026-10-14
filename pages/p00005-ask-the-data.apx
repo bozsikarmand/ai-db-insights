@@ -20,15 +20,15 @@ page 5 (
             plsqlFunctionBody:
                 ```plsql
                 declare
-                  l_html varchar2(32767);
+                  l_v varchar2(4000);
                 begin
-                  if v('P5_ANSWER') is not null then
-                    l_html := '<p style="font-size: 14px; margin: 0;">'
-                      || apex_escape.html(v('P5_ANSWER')) || '</p>';
+                  l_v := v('P5_ANSWER');
+                  if l_v is not null then
+                    return '<div style="font-size:15px;line-height:1.6;border-left:3px solid #0572ce;padding:2px 0 2px 14px;color:#222;">' || apex_escape.html(l_v) || '</div>';
                   end if;
-                  return l_html;
+                  return null;
                 end;
-                ```
+```
         }
         layout {
             sequence: 16
@@ -254,17 +254,17 @@ page 5 (
             plsqlFunctionBody:
                 ```plsql
                 declare
-                  l_html varchar2(32767);
+                  l_v varchar2(4000);
                 begin
-                  if v('P5_SQL') is not null then
-                    l_html := '<p style="margin: 0 0 8px 0;"><em>Source: '
-                      || apex_escape.html(v('P5_SOURCE')) || '</em></p>'
-                      || '<pre style="white-space: pre-wrap; font-size: 12px;">'
-                      || apex_escape.html(v('P5_SQL')) || '</pre>';
+                  l_v := v('P5_SQL');
+                  if l_v is not null then
+                    return '<p style="margin:0 0 8px 0;font-size:12px;color:#666;">Source: '
+                      || apex_escape.html(v('P5_SOURCE')) || '</p>'
+                      || '<pre style="white-space:pre-wrap;font-family:monospace;font-size:12px;background-color:#f7f7f7;border:1px solid #e0e0e0;border-radius:6px;padding:10px 14px;margin:0;color:#333;">' || apex_escape.html(l_v) || '</pre>';
                   end if;
-                  return l_html;
+                  return null;
                 end;
-                ```
+```
         }
         layout {
             sequence: 19

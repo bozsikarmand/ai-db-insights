@@ -8,7 +8,6 @@ page 22 (
     }
 
     javaScript {
-        fileUrls: ["#APP_FILES#qrcode.min.js"]
         executeWhenPageLoads: ```javascript
 window.drawMfaQr = function() {
     var el = document.getElementById("mfa-qr-img");
@@ -18,7 +17,14 @@ window.drawMfaQr = function() {
             height: 168, correctLevel: QRCode.CorrectLevel.M});
     }
 };
-window.drawMfaQr();
+if (window.QRCode) {
+    window.drawMfaQr();
+} else {
+    var s = document.createElement("script");
+    s.src = "#APP_FILES#qrcode.min.js";
+    s.onload = window.drawMfaQr;
+    document.head.appendChild(s);
+}
 ```
     }
     security {
@@ -79,47 +85,29 @@ window.drawMfaQr();
     )
 
     pageItem P22MFA_STATUS (
-        type: displayOnly
-        label {
-            label: Status
-        }
+        type: hidden
         layout {
             sequence: 10
             region: @mfa
             slot: regionBody
         }
-        appearance {
-            template: @/optional-floating
-        }
     )
 
     pageItem P22MFA_SECRET (
-        type: displayOnly
-        label {
-            label: TOTP secret (after Generate - add to an authenticator app)
-        }
+        type: hidden
         layout {
             sequence: 20
             region: @mfa
             slot: regionBody
         }
-        appearance {
-            template: @/optional-floating
-        }
     )
 
     pageItem P22MFA_URI (
-        type: displayOnly
-        label {
-            label: Key URI (otpauth)
-        }
+        type: hidden
         layout {
             sequence: 22
             region: @mfa
             slot: regionBody
-        }
-        appearance {
-            template: @/optional-floating
         }
     )
 
@@ -167,6 +155,78 @@ window.drawMfaQr();
         advanced {
             excludeTitleFromTranslation: false
             htmlDomId: mfa-qr
+        }
+    )
+
+    region mfa-status (
+        name: MFA Status
+        type: dynamicContent
+        source {
+            language: plsql
+            plsqlFunctionBody:
+                ```plsql
+                declare
+                  l_v varchar2(4000);
+                begin
+                  l_v := v('P22MFA_STATUS');
+                  if l_v is not null then
+                    if l_v like 'ERROR%' then
+                      return '<div style="margin:8px 0 0 0;padding:10px 14px;border-radius:6px;background-color:#fff0f0;border:1px solid #f5c6c6;color:#a11212;font-size:13px;">' || apex_escape.html(l_v) || '</div>';
+                    end if;
+                    return '<div style="margin:8px 0 0 0;padding:10px 14px;border-radius:6px;background-color:#f0f9f0;border:1px solid #c6e8c6;color:#1e6b1e;font-size:13px;">' || apex_escape.html(l_v) || '</div>';
+                  end if;
+                  return null;
+                end;
+                ```
+        }
+        layout {
+            sequence: 13
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            excludeTitleFromTranslation: false
+            htmlDomId: mfa-status
+        }
+    )
+
+    region mfa-secret (
+        name: Manual Setup Key
+        type: dynamicContent
+        source {
+            language: plsql
+            plsqlFunctionBody:
+                ```plsql
+                declare
+                  l_v varchar2(4000);
+                begin
+                  l_v := v('P22MFA_SECRET');
+                  if l_v is not null then
+                    if l_v like 'ERROR%' then
+                      return '<div style="margin:8px 0 0 0;padding:10px 14px;border-radius:6px;background-color:#fff0f0;border:1px solid #f5c6c6;color:#a11212;font-size:13px;">' || apex_escape.html(l_v) || '</div>';
+                    end if;
+                    return '<div style="margin:8px 0 0 0;padding:10px 14px;border-radius:6px;background-color:#f7f7f7;border:1px solid #e0e0e0;font-family:monospace;font-size:12px;word-break:break-all;color:#333;">' || apex_escape.html(l_v) || '</div>';
+                  end if;
+                  return null;
+                end;
+                ```
+        }
+        layout {
+            sequence: 14
+            slot: body
+            startNewRow: true
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            excludeTitleFromTranslation: false
+            htmlDomId: mfa-secret
         }
     )
 
@@ -243,9 +303,8 @@ apex.server.process("MFA_GENERATE_CB", null, {
             apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
             return;
         }
-        apex.item("P22MFA_STATUS").refresh();
-        apex.item("P22MFA_SECRET").refresh();
-        apex.item("P22MFA_URI").refresh();
+        var r = apex.region("mfa-status"); if (r) { r.refresh(); }
+        var r = apex.region("mfa-secret"); if (r) { r.refresh(); }
         var r = apex.region("mfa-qr"); if (r && r.refresh) { r.refresh().always(window.drawMfaQr); }
         apex.message.showPageSuccess("TOTP secret generated.");
     },
@@ -283,10 +342,9 @@ apex.server.process("MFA_CONFIRM_CB", { pageItems: "#P22MFA_CODE" }, {
             apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
             return;
         }
-        apex.item("P22MFA_STATUS").refresh();
-        apex.item("P22MFA_SECRET").refresh();
-        apex.item("P22MFA_URI").refresh();
-        apex.item("P22MFA_CODE").refresh();
+        var r = apex.region("mfa-status"); if (r) { r.refresh(); }
+        var r = apex.region("mfa-secret"); if (r) { r.refresh(); }
+        apex.item("P22MFA_CODE").setValue("");
         var r = apex.region("mfa-qr"); if (r && r.refresh) { r.refresh().always(window.drawMfaQr); }
         apex.message.showPageSuccess("MFA enabled via lib_mfa_pkg.");
     },
@@ -309,16 +367,16 @@ apex.server.process("MFA_CONFIRM_CB", { pageItems: "#P22MFA_CODE" }, {
                   l_err varchar2(400);
                 begin
                   begin
-                                        :P22MFA_SECRET := lib_mfa_pkg.generate_secret(16);
-                                        :P22MFA_URI := lib_mfa_pkg.format_key_uri(
+                                        apex_util.set_session_state('P22MFA_SECRET', lib_mfa_pkg.generate_secret(16));
+                                        apex_util.set_session_state('P22MFA_URI', lib_mfa_pkg.format_key_uri(
                                           p_label_accountname => v('APP_USER'),
                                           p_label_issuer      => 'AI-DB-Insights',
-                                          p_secret            => :P22MFA_SECRET,
-                                          p_issuer            => 'AI-DB-Insights');
-                                        :P22MFA_STATUS := 'Secret generated - scan the QR or type the key, then confirm with a code.';
+                                          p_secret            => v('P22MFA_SECRET'),
+                                          p_issuer            => 'AI-DB-Insights'));
+                                        apex_util.set_session_state('P22MFA_STATUS', 'Secret generated - scan the QR or type the key, then confirm with a code.');
                                       exception
                                         when others then
-                                          :P22MFA_STATUS := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                                          apex_util.set_session_state('P22MFA_STATUS', 'ERROR: ' || substr(sqlerrm, 1, 200));
                                       end;
     if v('P22MFA_STATUS') like 'ERROR%' then l_err := v('P22MFA_STATUS'); end if;
     if v('P22MFA_SECRET') like 'ERROR%' then l_err := v('P22MFA_SECRET'); end if;
@@ -355,19 +413,19 @@ apex.server.process("MFA_CONFIRM_CB", { pageItems: "#P22MFA_CODE" }, {
                                         l_ok      number;
                                         l_auth_id number;
                                       begin
-                                        l_ok := lib_mfa_pkg.validate_otp(:P22MFA_SECRET, to_number(:P22MFA_CODE));
+                                        l_ok := lib_mfa_pkg.validate_otp(v('P22MFA_SECRET'), to_number(:P22MFA_CODE));
                                         if l_ok = 1 then
-                                          l_auth_id := lib_mfa_pkg.add_authenticator(to_number(v('G_USER_ID')), :P22MFA_SECRET);
-                                          :P22MFA_STATUS := 'MFA enabled via lib_mfa_pkg.';
-                                          :P22MFA_SECRET := null;
-                                          :P22MFA_URI := null;
+                                          l_auth_id := lib_mfa_pkg.add_authenticator(to_number(v('G_USER_ID')), v('P22MFA_SECRET'));
+                                          apex_util.set_session_state('P22MFA_STATUS', 'MFA enabled via lib_mfa_pkg.');
+                                          apex_util.set_session_state('P22MFA_SECRET', null);
+                                          apex_util.set_session_state('P22MFA_URI', null);
                                           :P22MFA_CODE := null;
                                         else
-                                          :P22MFA_STATUS := 'Invalid code, MFA not enabled.';
+                                          apex_util.set_session_state('P22MFA_STATUS', 'Invalid code, MFA not enabled.');
                                         end if;
                                       exception
                                         when others then
-                                          :P22MFA_STATUS := 'ERROR: ' || substr(sqlerrm, 1, 200);
+                                          apex_util.set_session_state('P22MFA_STATUS', 'ERROR: ' || substr(sqlerrm, 1, 200));
                                       end;
     if v('P22MFA_STATUS') like 'ERROR%' then l_err := v('P22MFA_STATUS'); end if;
     if v('P22MFA_SECRET') like 'ERROR%' then l_err := v('P22MFA_SECRET'); end if;
