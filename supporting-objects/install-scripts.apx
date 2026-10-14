@@ -1,3 +1,30 @@
+installScript ai-helpers (
+    execution {
+        sequence: 26
+    }
+    script {
+        contentFile: ai-helpers.sql
+    }
+)
+
+installScript ai-route-current (
+    execution {
+        sequence: 27
+    }
+    script {
+        contentFile: ai-route-current.sql
+    }
+)
+
+installScript ai-routing-pkg (
+    execution {
+        sequence: 28
+    }
+    script {
+        contentFile: ai-routing-pkg.sql
+    }
+)
+
 installScript ai-user-prefs (
     execution {
         sequence: 24

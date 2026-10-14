@@ -46,6 +46,21 @@ list navigation-menu (
         }
     )
 
+    entry route-planner (
+        label: Route Planner
+        icon {
+            imageIconCssClasses: fa-road
+        }
+        layout {
+            sequence: 75
+        }
+        link {
+            target: {
+                page: 24
+            }
+        }
+    )
+
     entry calendar (
         label: Calendar
         icon {

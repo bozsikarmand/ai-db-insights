@@ -1,0 +1,486 @@
+page 24 (
+    name: Route Planner
+    alias: ROUTE-PLANNER
+    title: Rescue Route Planner
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
+    security {
+        authentication: required
+        pageAccessProtection: unrestricted
+    }
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+
+    javaScript {
+        executeWhenPageLoads: ```javascript
+// report an incident anywhere on the map (widget event, fires with lng/lat)
+apex.jQuery("#route-map").on("spatialmapclick", function(ev, data) {
+    apex.server.process("SAVE_CLICK_CB", {
+        x01: data.lng,
+        x02: data.lat
+    }, {
+        dataType: "json",
+        success: function() {
+            var r = apex.region("route-map");
+            if (r) { r.refresh(); }
+        }
+    });
+});
+```
+    }
+
+    region plan-intro (
+        name: How the planner works
+        title: Floyd-Warshall route planner over the rescue network
+        type: staticContent
+        layout {
+            sequence: 5
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        source {
+            htmlCode: <ol style="line-height:1.7;margin:0;padding-left:20px;"><li><strong>Report</strong> - click anywhere on the map; the incident snaps to the nearest registered help point (22 geolocated stores).</li><li><strong>Graph</strong> - help points are nodes of an undirected <em>k-nearest-neighbour</em> network, edges weighted by haversine distance in metres.</li><li><strong>Shortest path</strong> - all-pairs <strong>Floyd-Warshall</strong> (O(n^3), n = 22) in pure PL/SQL associative arrays; the next-hop matrix reconstructs the route.</li><li><strong>Dispatch</strong> - the smallest <em>identity-verified</em> helper vehicle whose trunk fits the animal is assigned.</li><li>The route is stored as an <strong>SDO_GEOMETRY LineString</strong> per session and rendered by the map layer.</li></ol>
+        }
+    )
+
+    region route-map (
+        name: Rescue network map
+        title: Click the map to report an incident
+        type: map
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            excludeTitleFromTranslation: false
+            htmlDomId: route-map
+        }
+        map {
+            height: 480
+        }
+
+        layer help-points (
+            name: Help points
+            layout {
+                sequence: 10
+            }
+            source {
+                tableName: STORES
+            }
+            columnMapping {
+                geometryColumnDataType: longitudeLatitude
+                longitudeColumn: LONGITUDE
+                latitudeColumn: LATITUDE
+            }
+        )
+
+        layer incident (
+            name: Reported incident
+            layout {
+                sequence: 20
+            }
+            source {
+                type: sqlQuery
+                sqlQuery:
+                    ```sql
+                    select 'REPORTED INCIDENT' as name,
+                           to_number(v('P24_CLICK_LAT')) as latitude,
+                           to_number(v('P24_CLICK_LNG')) as longitude
+                      from dual
+                     where v('P24_CLICK_LAT') is not null
+                    ```
+            }
+            columnMapping {
+                geometryColumnDataType: longitudeLatitude
+                longitudeColumn: LONGITUDE
+                latitudeColumn: LATITUDE
+            }
+        )
+
+        layer route (
+            name: Planned route
+            layerType: lines
+            layout {
+                sequence: 30
+            }
+            source {
+                type: sqlQuery
+                sqlQuery:
+                    ```sql
+                    select geometry
+                      from ai_route_current
+                     where apex_session_id = to_number(v('APP_SESSION'))
+                    ```
+            }
+            columnMapping {
+                geometryColumnDataType: sdoGeometry
+                geometryColumn: GEOMETRY
+            }
+        )
+    )
+
+    region plan-controls (
+        name: Dispatch controls
+        title: Plan the transport
+        type: staticContent
+        layout {
+            sequence: 20
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P24_TARGET (
+        type: selectList
+        label {
+            label: Destination help point
+        }
+        lov {
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select store_name as d, store_id as r
+                  from stores
+                 where latitude is not null and longitude is not null
+                 order by store_name
+                ```
+        }
+        layout {
+            sequence: 10
+            region: @plan-controls
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
+    pageItem P24_SIZE (
+        type: selectList
+        label {
+            label: Animal size (trunk need)
+        }
+        lov {
+            type: staticValues
+            staticValues: STATIC2:Small - up to 50 cm;S,Medium - up to 100 cm;M,Large - up to 160 cm;L
+        }
+        layout {
+            sequence: 20
+            region: @plan-controls
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
+    pageItem P24_K (
+        type: selectList
+        label {
+            label: Network connectivity (k-nearest)
+        }
+        lov {
+            type: staticValues
+            staticValues: STATIC2:k=2 (sparse);2,k=3 (default);3,k=4 (dense);4,k=6 (very dense);6
+        }
+        layout {
+            sequence: 30
+            region: @plan-controls
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+        source {
+            type: staticValue
+            staticValue: "3"
+        }
+    )
+
+    pageItem P24_CLICK_LAT (
+        type: hidden
+        layout {
+            sequence: 40
+            region: @plan-controls
+            slot: regionBody
+        }
+    )
+
+    pageItem P24_CLICK_LNG (
+        type: hidden
+        layout {
+            sequence: 50
+            region: @plan-controls
+            slot: regionBody
+        }
+    )
+
+    pageItem P24_PLAN (
+        type: hidden
+        layout {
+            sequence: 60
+            region: @plan-controls
+            slot: regionBody
+        }
+    )
+
+    button plan-route (
+        buttonName: PLAN_ROUTE
+        label: Plan route
+        layout {
+            sequence: 70
+            region: @plan-controls
+            slot: regionBody
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+        }
+    )
+
+    region plan-result (
+        name: Dispatch plan
+        type: dynamicContent
+        source {
+            language: plsql
+            plsqlFunctionBody:
+                ```plsql
+                declare
+                  l_v varchar2(4000);
+                begin
+                  l_v := v('P24_PLAN');
+                  if l_v is null then
+                    return null;
+                  end if;
+                  if json_value(l_v, '$.error') is not null then
+                    return '<div style="margin:8px 0 0 0;padding:10px 14px;border-radius:6px;background-color:#fff0f0;border:1px solid #f5c6c6;color:#a11212;font-size:13px;">'
+                      || apex_escape.html(json_value(l_v, '$.error')) || '</div>';
+                  end if;
+                  return '<div style="margin:8px 0 0 0;padding:12px 16px;border-radius:6px;background-color:#f0f7ff;border:1px solid #b8d4f0;color:#0b3d66;font-size:14px;line-height:1.7;">'
+                    || '<strong>' || apex_escape.html(json_value(l_v, '$.distance_km')) || ' km</strong>'
+                    || ' &middot; ' || apex_escape.html(json_value(l_v, '$.hops')) || ' legs'
+                    || ' &middot; k=' || apex_escape.html(json_value(l_v, '$.k'))
+                    || ' &middot; network of ' || apex_escape.html(json_value(l_v, '$.nodes')) || ' help points'
+                    || '<br><strong>Route:</strong> ' || apex_escape.html(json_value(l_v, '$.via'))
+                    || '<br><strong>Assigned:</strong> ' || apex_escape.html(json_value(l_v, '$.vehicle'))
+                    || '</div>';
+                end;
+                ```
+        }
+        layout {
+            sequence: 30
+            slot: body
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            excludeTitleFromTranslation: false
+            htmlDomId: plan-result
+        }
+    )
+
+    region helpers (
+        name: Registered helpers
+        title: Registered helpers (identity-verified, vehicle + trunk)
+        type: interactiveReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select helper_name,
+                       vehicle_type,
+                       trunk_size_cm,
+                       case when verified then 'yes' else 'no' end as verified
+                  from ai_helpers
+                 order by trunk_size_cm
+                ```
+        }
+        layout {
+            sequence: 40
+            slot: body
+        }
+        appearance {
+            template: @/interactive-report
+            templateOptions: #DEFAULT#
+        }
+        pagination {
+            type: rowRangesXToY
+        }
+        advanced {
+            savedReportMappingIdentifier: 47110401000000004001
+        }
+
+        column HELPER_NAME (
+            type: plainText
+            heading {
+                heading: Helper
+            }
+            layout {
+                sequence: 10
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column VEHICLE_TYPE (
+            type: plainText
+            heading {
+                heading: Vehicle
+            }
+            layout {
+                sequence: 20
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column TRUNK_SIZE_CM (
+            type: plainText
+            heading {
+                heading: Trunk (cm)
+            }
+            layout {
+                sequence: 30
+                columnAlignment: end
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        column VERIFIED (
+            type: plainText
+            heading {
+                heading: Verified
+            }
+            layout {
+                sequence: 40
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+    )
+
+    dynamicAction da-plan-route (
+        name: plan route
+        execution {
+            sequence: 10
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @plan-route
+        }
+        action plan-route-call (
+            action: executeJsCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                jsCode: ```javascript
+apex.server.process("PLAN_ROUTE_CB", {
+    pageItems: "#P24_TARGET, #P24_SIZE, #P24_K"
+}, {
+    dataType: "json",
+    success: function(data) {
+        if (data && data.error) {
+            apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
+            return;
+        }
+        var m = apex.region("route-map"); if (m) { m.refresh(); }
+        var r = apex.region("plan-result"); if (r) { r.refresh(); }
+        apex.message.showPageSuccess("Route planned.");
+    },
+    error: function(jqXHR, textStatus) {
+        apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
+    }
+});
+```
+            }
+        )
+    )
+
+    process save-click-cb (
+        name: SAVE_CLICK_CB
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                begin
+                  apex_util.set_session_state('P24_CLICK_LNG', apex_application.g_x01);
+                  apex_util.set_session_state('P24_CLICK_LAT', apex_application.g_x02);
+                  apex_json.open_object;
+                  apex_json.write('ok', 'Y');
+                  apex_json.close_object;
+                exception
+                  when others then
+                    apex_json.open_object;
+                    apex_json.write('error', substr(sqlerrm, 1, 200));
+                    apex_json.close_object;
+                end;
+                ```
+        }
+        execution {
+            sequence: 20
+            point: ajaxCallback
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000004002
+        }
+    )
+
+    process plan-route-cb (
+        name: PLAN_ROUTE_CB
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                  l_json varchar2(4000);
+                begin
+                  l_json := ai_routing_pkg.plan_route(
+                    p_lat         => to_number(v('P24_CLICK_LAT')),
+                    p_lng         => to_number(v('P24_CLICK_LNG')),
+                    p_target_id   => to_number(v('P24_TARGET')),
+                    p_animal_size => v('P24_SIZE'),
+                    p_k           => to_number(nvl(v('P24_K'), 3)));
+                  apex_util.set_session_state('P24_PLAN', l_json);
+                  htp.p(l_json);
+                end;
+                ```
+        }
+        execution {
+            sequence: 30
+            point: ajaxCallback
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000004003
+        }
+    )
+
+)
