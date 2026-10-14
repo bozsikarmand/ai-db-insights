@@ -36,10 +36,6 @@ page 5 (
             template: @/blank-with-attributes
             templateOptions: #DEFAULT#
         }
-        serverSideCondition {
-            type: itemIsNotNull
-            item: P5_ANSWER
-        }
         advanced {
             excludeTitleFromTranslation: false
             htmlDomId: ai-answer
@@ -71,10 +67,6 @@ page 5 (
             template: @/blank-with-attributes
             templateOptions: #DEFAULT#
         }
-        serverSideCondition {
-            type: itemIsNotNull
-            item: P5_ERROR
-        }
         advanced {
             excludeTitleFromTranslation: false
             htmlDomId: ai-error
@@ -105,10 +97,6 @@ page 5 (
                 #DEFAULT#
                 t-Region--scrollBody
             ]
-        }
-        serverSideCondition {
-            type: itemIsNotNull
-            item: P5_HTML
         }
         advanced {
             excludeTitleFromTranslation: false
@@ -280,10 +268,6 @@ page 5 (
                 #DEFAULT#
                 t-Region--scrollBody
             ]
-        }
-        serverSideCondition {
-            type: itemIsNotNull
-            item: P5_SQL
         }
         advanced {
             excludeTitleFromTranslation: false

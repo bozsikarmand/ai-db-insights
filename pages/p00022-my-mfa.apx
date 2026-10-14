@@ -151,10 +151,6 @@ page 22 (
             template: @/blank-with-attributes
             templateOptions: #DEFAULT#
         }
-        serverSideCondition {
-            type: itemIsNotNull
-            item: P22MFA_URI
-        }
         advanced {
             excludeTitleFromTranslation: false
             htmlDomId: mfa-qr
