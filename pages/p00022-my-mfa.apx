@@ -25,6 +25,15 @@ if (window.QRCode) {
     s.onload = window.drawMfaQr;
     document.head.appendChild(s);
 }
+// already enrolled? then the setup controls are pointless
+window.checkMfaActive = function() {
+    var st = (document.getElementById("mfa-status") || {innerText: ""}).innerText;
+    if (/MFA is active/i.test(st)) {
+        apex.jQuery("#P22MFA_CODE").closest(".t-Form-fieldContainer").hide();
+        apex.jQuery("#mfa-buttons").hide();
+    }
+};
+window.checkMfaActive();
 ```
     }
     security {
@@ -241,6 +250,10 @@ if (window.QRCode) {
             template: @/buttons-container
             templateOptions: #DEFAULT#
         }
+        advanced {
+            excludeTitleFromTranslation: false
+            htmlDomId: mfa-buttons
+        }
     )
 
     button mfa-generate (
@@ -306,6 +319,9 @@ apex.server.process("MFA_GENERATE_CB", null, {
         var r = apex.region("mfa-status"); if (r) { r.refresh(); }
         var r = apex.region("mfa-secret"); if (r) { r.refresh(); }
         var r = apex.region("mfa-qr"); if (r && r.refresh) { r.refresh().always(window.drawMfaQr); }
+        // a fresh secret means (re-)enrollment is in progress - show the controls
+        apex.jQuery("#P22MFA_CODE").closest(".t-Form-fieldContainer").show();
+        apex.jQuery("#mfa-buttons").show();
         apex.message.showPageSuccess("TOTP secret generated.");
     },
     error: function(jqXHR, textStatus) {
@@ -346,6 +362,9 @@ apex.server.process("MFA_CONFIRM_CB", { pageItems: "#P22MFA_CODE" }, {
         var r = apex.region("mfa-secret"); if (r) { r.refresh(); }
         apex.item("P22MFA_CODE").setValue("");
         var r = apex.region("mfa-qr"); if (r && r.refresh) { r.refresh().always(window.drawMfaQr); }
+        // MFA is now active - hide the enrollment controls
+        apex.jQuery("#P22MFA_CODE").closest(".t-Form-fieldContainer").hide();
+        apex.jQuery("#mfa-buttons").hide();
         apex.message.showPageSuccess("MFA enabled via lib_mfa_pkg.");
     },
     error: function(jqXHR, textStatus) {
@@ -355,6 +374,43 @@ apex.server.process("MFA_CONFIRM_CB", { pageItems: "#P22MFA_CODE" }, {
 ```
             }
         )
+    )
+
+    process load-mfa-status (
+        name: Load MFA status
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                  l_json varchar2(4000);
+                begin
+                  -- during enrollment (a fresh secret sits in session state) leave the
+                  -- status alone; otherwise reflect the stored MFA state.
+                  if v('P22MFA_SECRET') is null then
+                    l_json := lib_mfa_pkg.check_mfa_status(to_number(v('G_USER_ID')));
+                    if l_json is not null then
+                      if json_value(l_json, '$.is_mfa_active') = 'true' then
+                        apex_util.set_session_state('P22MFA_STATUS', 'MFA is active on your account (TOTP authenticator enrolled).');
+                      elsif json_value(l_json, '$.has_authenticator') = 'true' then
+                        apex_util.set_session_state('P22MFA_STATUS', 'An authenticator is registered but MFA is not active - re-enroll below.');
+                      else
+                        apex_util.set_session_state('P22MFA_STATUS', 'MFA is not set up yet - generate a secret to begin.');
+                      end if;
+                    end if;
+                  end if;
+                exception
+                  when others then null;
+                end;
+                ```
+        }
+        execution {
+            sequence: 10
+            point: beforeHeader
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000001099
+        }
     )
 
     process mfa_generate_cb (
@@ -420,6 +476,7 @@ apex.server.process("MFA_CONFIRM_CB", { pageItems: "#P22MFA_CODE" }, {
                                           delete from lib.lib_authenticator
                                           where user_id = to_number(v('G_USER_ID'));
                                           l_auth_id := lib_mfa_pkg.add_authenticator(to_number(v('G_USER_ID')), v('P22MFA_SECRET'));
+                                          lib_mfa_pkg.enable_mfa_on_user(to_number(v('G_USER_ID')));
                                           apex_util.set_session_state('P22MFA_STATUS', 'MFA enabled via lib_mfa_pkg.');
                                           apex_util.set_session_state('P22MFA_SECRET', null);
                                           apex_util.set_session_state('P22MFA_URI', null);

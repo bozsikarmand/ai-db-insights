@@ -36,7 +36,20 @@ page 12 (
                   end if;
                   lib_profile_pkg.apex_load_my_profile('P20');
                   if v('P22MFA_SECRET') is null then
-                    :P22MFA_STATUS := lib_mfa_pkg.check_mfa_status(to_number(v('G_USER_ID')));
+                    declare
+                      l_json varchar2(4000);
+                    begin
+                      l_json := lib_mfa_pkg.check_mfa_status(to_number(v('G_USER_ID')));
+                      if l_json is not null then
+                        if json_value(l_json, '$.is_mfa_active') = 'true' then
+                          apex_util.set_session_state('P22MFA_STATUS', 'MFA is active on your account (TOTP authenticator enrolled).');
+                        elsif json_value(l_json, '$.has_authenticator') = 'true' then
+                          apex_util.set_session_state('P22MFA_STATUS', 'An authenticator is registered but MFA is not active - re-enroll on the MFA page.');
+                        else
+                          apex_util.set_session_state('P22MFA_STATUS', 'MFA is not set up yet - generate a secret on the MFA page.');
+                        end if;
+                      end if;
+                    end;
                   end if;
                 exception
                   when others then null;
