@@ -16,6 +16,33 @@ installScript ai-route-current (
     }
 )
 
+installScript ai-mfa-verifications (
+    execution {
+        sequence: 32
+    }
+    script {
+        contentFile: ai-mfa-verifications.sql
+    }
+)
+
+installScript ai-email-templates (
+    execution {
+        sequence: 31
+    }
+    script {
+        contentFile: ai-email-templates.sql
+    }
+)
+
+installScript ai-transports (
+    execution {
+        sequence: 29
+    }
+    script {
+        contentFile: ai-transports.sql
+    }
+)
+
 installScript ai-routing-pkg (
     execution {
         sequence: 28

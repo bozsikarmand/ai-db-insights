@@ -33,13 +33,25 @@ create or replace package ai_login_util as
   function passwordless_enabled(p_user_id in number) return boolean;
   procedure set_passwordless(p_user_id in number, p_on in boolean);
 
-  -- session-level MFA verification (lib_mfa_pkg wrappers, apex session based)
+  -- MFA verification for the current user: marked at the challenge, the app
+  -- guard accepts it for a few minutes. User+time based (not APEX-session
+  -- based) so session-id rotation at login cannot strand the verification;
+  -- lib_session is still updated best-effort for the LIB demo.
   procedure mark_session_verified;
   function session_verified return boolean;
 
   -- the account the MFA challenge should validate against: the pending
   -- passwordless user, or the already signed-in step-up user
   function mfa_subject return varchar2;
+
+  -- current lib user id: G_USER_ID when present, else the APP_USER lookup
+  -- (the step-up MFA challenge runs before the login completes)
+  function current_user_id return number;
+
+  -- validates a challenge entry against every enrolled factor:
+  -- TOTP (authenticator), EMAIL short code, or a one-time recovery code.
+  -- Returns 'TOTP' / 'EMAIL' / 'RECOVERY', or NULL when nothing matches.
+  function validate_any_mfa(p_user_id in number, p_code in varchar2) return varchar2;
 end ai_login_util;
 /
 
@@ -83,12 +95,41 @@ create or replace package body ai_login_util as
       return 0;
   end validate_totp;
 
-  function authenticate_mfa_challenge(p_username in varchar2, p_password in varchar2) return boolean is
+  function validate_any_mfa(p_user_id in number, p_code in varchar2) return varchar2 is
+    l_email varchar2(400);
   begin
-    if not user_has_mfa(p_username) then
-      return false;
+    if p_user_id is null or p_code is null then
+      return null;
     end if;
-    return validate_totp(p_username, p_password) = 1;
+    select email_address into l_email from lib_users where id = p_user_id;
+    -- order matters: TOTP does not consume anything; the email code and the
+    -- recovery code are single-use, so they are only checked afterwards
+    if validate_totp(l_email, p_code) = 1 then
+      return 'TOTP';
+    end if;
+    if lib_mfa_pkg.verify_mfa_email_code(p_code) = p_user_id then
+      return 'EMAIL';
+    end if;
+    if lib_mfa_pkg.validate_recovery_code(p_user_id, p_code) then
+      return 'RECOVERY';
+    end if;
+    return null;
+  exception
+    when no_data_found then
+      return null;
+  end validate_any_mfa;
+
+  function authenticate_mfa_challenge(p_username in varchar2, p_password in varchar2) return boolean is
+    l_uid number;
+  begin
+    select id into l_uid
+      from lib_users
+     where email_address = lower(p_username)
+       and is_mfa_active;
+    return validate_any_mfa(l_uid, p_password) is not null;
+  exception
+    when no_data_found then
+      return false;
   end authenticate_mfa_challenge;
 
   function passwordless_enabled(p_user_id in number) return boolean is
@@ -117,17 +158,57 @@ create or replace package body ai_login_util as
        values (p_user_id, 'login.passwordless', case when p_on then 'Y' else null end, sysdate);
   end set_passwordless;
 
-  procedure mark_session_verified is
-    -- autonomous: a redirect (apex_util.redirect_url) rolls the page
-    -- transaction back - the verification must survive it
-    pragma autonomous_transaction;
+  function current_user_id return number is
+    -- G_USER_ID is only set once a login completes; the step-up MFA
+    -- challenge runs mid-sign-in, so fall back to the APP_USER lookup
+    l_uid number;
   begin
-    lib_mfa_pkg.mark_session_mfa_verified(to_number(v('APP_SESSION')));
+    begin
+      l_uid := to_number(v('G_USER_ID'));
+    exception when others then
+      l_uid := null;
+    end;
+    if l_uid is null then
+      select id into l_uid from lib_users
+       where email_address = lower(v('APP_USER'));
+    end if;
+    return l_uid;
+  exception
+    when no_data_found then
+      return null;
+  end current_user_id;
+
+  procedure mark_session_verified is
+    -- autonomous insert + commit: survives the rollback that comes with
+    -- apex_util.redirect_url. Only this table is touched here - updating
+    -- lib_session in the same autonomous transaction deadlocked with the
+    -- LIB email-code path, which holds lib_session locks in the main tx.
+    pragma autonomous_transaction;
+    l_uid number := current_user_id;
+  begin
+    if l_uid is null then
+      return;
+    end if;
+    insert into ai_mfa_verifications (user_id, verified_at)
+    values (l_uid, systimestamp);
     commit;
   end mark_session_verified;
 
   function session_verified return boolean is
+    l_n number;
+    l_uid number := current_user_id;
   begin
+    if l_uid is null then
+      return false;
+    end if;
+    select count(*) into l_n
+      from ai_mfa_verifications
+     where user_id = l_uid
+       and verified_at > systimestamp - interval '5' minute;
+    if l_n > 0 then
+      return true;
+    end if;
+    -- best-effort fallback: the LIB session flag (set by lib login flows)
     return lib_mfa_pkg.is_session_mfa_verified(to_number(v('APP_SESSION')));
   end session_verified;
 

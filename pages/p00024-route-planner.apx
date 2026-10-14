@@ -211,6 +211,32 @@ apex.jQuery("#route-map").on("spatialmapclick", function(ev, data) {
         }
     )
 
+    pageItem P24_TRANSPORT_ID (
+        type: selectList
+        label {
+            label: Open transport
+        }
+        lov {
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select '#' || id || ' - ' || to_label || ' (' || status || ')' as d,
+                       id as r
+                  from ai_transports
+                 where status != 'DELIVERED'
+                 order by id
+                ```
+        }
+        layout {
+            sequence: 75
+            region: @plan-controls
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+    )
+
     pageItem P24_CLICK_LAT (
         type: hidden
         layout {
@@ -299,6 +325,171 @@ apex.jQuery("#route-map").on("spatialmapclick", function(ev, data) {
         }
     )
 
+    region transports (
+        name: Transports
+        title: Transports (NEW -> ACCEPTED -> DEPARTED -> PICKED_UP -> DELIVERED)
+        type: interactiveReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select id,
+                       status,
+                       from_label,
+                       to_label,
+                       distance_km,
+                       animal_size,
+                       vehicle,
+                       created_at
+                  from ai_transports
+                 order by id desc
+                ```
+        }
+        layout {
+            sequence: 35
+            slot: body
+        }
+        appearance {
+            template: @/interactive-report
+            templateOptions: #DEFAULT#
+        }
+        pagination {
+            type: rowRangesXToY
+        }
+        advanced {
+            savedReportMappingIdentifier: 47110401000000004006
+        }
+
+        column ID (
+            type: plainText
+            heading {
+                heading: "#"
+            }
+            layout {
+                sequence: 10
+                columnAlignment: end
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        column STATUS (
+            type: plainText
+            heading {
+                heading: Status
+            }
+            layout {
+                sequence: 20
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column FROM_LABEL (
+            type: plainText
+            heading {
+                heading: From
+            }
+            layout {
+                sequence: 30
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column TO_LABEL (
+            type: plainText
+            heading {
+                heading: To
+            }
+            layout {
+                sequence: 40
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column DISTANCE_KM (
+            type: plainText
+            heading {
+                heading: km
+            }
+            layout {
+                sequence: 50
+                columnAlignment: end
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        column ANIMAL_SIZE (
+            type: plainText
+            heading {
+                heading: Size
+            }
+            layout {
+                sequence: 60
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column VEHICLE (
+            type: plainText
+            heading {
+                heading: Assigned vehicle
+            }
+            layout {
+                sequence: 70
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+    )
+
+    region transport-stats (
+        name: Transport stats
+        type: dynamicContent
+        source {
+            language: plsql
+            plsqlFunctionBody:
+                ```plsql
+                declare
+                  l_n number;
+                  l_km number;
+                begin
+                  select count(*), nvl(sum(distance_km), 0)
+                    into l_n, l_km
+                    from ai_transports
+                   where status = 'DELIVERED';
+                  return '<div style="margin:8px 0 0 0;padding:10px 14px;border-radius:6px;background-color:#f0f9f0;border:1px solid #c6e8c6;color:#1e6b1e;font-size:13px;">'
+                    || 'Delivered: <strong>' || l_n || '</strong> animal(s), total <strong>'
+                    || trim(to_char(l_km, '999G999G999')) || ' km</strong> covered by the network.</div>';
+                end;
+                ```
+        }
+        layout {
+            sequence: 45
+            slot: body
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            excludeTitleFromTranslation: false
+            htmlDomId: transport-stats
+        }
+    )
+
     region helpers (
         name: Registered helpers
         title: Registered helpers (identity-verified, vehicle + trunk)
@@ -383,6 +574,118 @@ apex.jQuery("#route-map").on("spatialmapclick", function(ev, data) {
                 dataType: varchar2
             }
         )
+    )
+
+    button advance-transport (
+        buttonName: ADVANCE_TRANSPORT
+        label: Advance status
+        layout {
+            sequence: 85
+            region: @plan-controls
+            slot: regionBody
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+        }
+    )
+
+    dynamicAction da-create-transport (
+        name: create transport
+        execution {
+            sequence: 15
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @create-transport
+        }
+        action create-transport-call (
+            action: executeJsCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                jsCode: ```javascript
+apex.server.process("TRANSPORT_CREATE_CB", null, {
+    dataType: "json",
+    success: function(data) {
+        if (data && data.error) {
+            apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
+            return;
+        }
+        apex.message.showPageSuccess("Transport created.");
+        var t = apex.region("transports"); if (t) { t.refresh(); }
+        var st = apex.region("transport-stats"); if (st) { st.refresh(); }
+    },
+    error: function(jqXHR, textStatus) {
+        apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
+    }
+});
+```
+            }
+        )
+    )
+
+    dynamicAction da-advance-transport (
+        name: advance transport
+        execution {
+            sequence: 20
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @advance-transport
+        }
+        action advance-transport-call (
+            action: executeJsCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                jsCode: ```javascript
+apex.server.process("TRANSPORT_ADV_CB", {
+    pageItems: "#P24_TRANSPORT_ID"
+}, {
+    dataType: "json",
+    success: function(data) {
+        if (data && data.error) {
+            apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
+            return;
+        }
+        apex.message.showPageSuccess("Transport status: " + (data.status || "updated"));
+        var t = apex.region("transports"); if (t) { t.refresh(); }
+        var st = apex.region("transport-stats"); if (st) { st.refresh(); }
+    },
+    error: function(jqXHR, textStatus) {
+        apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
+    }
+});
+```
+            }
+        )
+    )
+
+    button create-transport (
+        buttonName: CREATE_TRANSPORT
+        label: Create transport
+        layout {
+            sequence: 80
+            region: @plan-controls
+            slot: regionBody
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+        }
     )
 
     dynamicAction da-plan-route (
@@ -480,6 +783,104 @@ apex.server.process("PLAN_ROUTE_CB", {
         }
         advanced {
             executionMappingIdentifier: 47110401000000004003
+        }
+    )
+
+    process transport-create-cb (
+        name: TRANSPORT_CREATE_CB
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                  l_plan  varchar2(4000) := v('P24_PLAN');
+                  l_via   varchar2(2000);
+                  l_from  varchar2(200);
+                  l_to    varchar2(200);
+                  l_dist  number;
+                  l_veh   varchar2(400);
+                begin
+                  if json_value(l_plan, '$.ok') is null then
+                    apex_json.open_object;
+                    apex_json.write('error', 'Plan a route first.');
+                    apex_json.close_object;
+                    return;
+                  end if;
+                  l_via  := json_value(l_plan, '$.via');
+                  l_from := substr(l_via, 1, instr(l_via, ' -> ') - 1);
+                  l_to   := substr(l_via, instr(l_via, ' -> ', -1) + 4);
+                  l_dist := to_number(json_value(l_plan, '$.distance_km'));
+                  l_veh  := json_value(l_plan, '$.vehicle');
+
+                  insert into ai_transports (created_by, from_label, to_label, distance_km, animal_size, vehicle)
+                  values (to_number(v('G_USER_ID')), l_from, l_to, l_dist, v('P24_SIZE'), l_veh);
+
+                  lib_log_pkg.log_user_events(
+                    p_session_id => v('APP_SESSION'),
+                    p_page       => 'route-planner',
+                    p_action     => 'TRANSPORT_CREATED',
+                    p_details    => l_from || ' -> ' || l_to || ' ' || l_dist || ' km');
+
+                  apex_json.open_object;
+                  apex_json.write('ok', 'Y');
+                  apex_json.close_object;
+                exception
+                  when others then
+                    apex_json.open_object;
+                    apex_json.write('error', substr(sqlerrm, 1, 300));
+                    apex_json.close_object;
+                end;
+                ```
+        }
+        execution {
+            sequence: 40
+            point: ajaxCallback
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000004004
+        }
+    )
+
+    process transport-adv-cb (
+        name: TRANSPORT_ADV_CB
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                  l_next varchar2(20);
+                  l_cur  varchar2(20);
+                begin
+                  select status into l_cur from ai_transports
+                   where id = to_number(v('P24_TRANSPORT_ID'));
+                  l_next := case l_cur
+                              when 'NEW' then 'ACCEPTED'
+                              when 'ACCEPTED' then 'DEPARTED'
+                              when 'DEPARTED' then 'PICKED_UP'
+                              when 'PICKED_UP' then 'DELIVERED'
+                              else l_cur end;
+                  update ai_transports
+                     set status = l_next, updated_at = sysdate
+                   where id = to_number(v('P24_TRANSPORT_ID'));
+                  commit;
+                  apex_json.open_object;
+                  apex_json.write('ok', 'Y');
+                  apex_json.write('status', l_next);
+                  apex_json.close_object;
+                exception
+                  when others then
+                    apex_json.open_object;
+                    apex_json.write('error', substr(sqlerrm, 1, 300));
+                    apex_json.close_object;
+                end;
+                ```
+        }
+        execution {
+            sequence: 50
+            point: ajaxCallback
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000004005
         }
     )
 

@@ -107,6 +107,71 @@ page 9997 (
         }
     )
 
+    button send-email-code (
+        buttonName: SEND_EMAIL_CODE
+        label: Email me a code
+        layout {
+            sequence: 25
+            region: @app-name
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+        }
+    )
+
+    process send-email-code-cb (
+        name: SEND_EMAIL_CODE_CB
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                  l_user_id number;
+                  l_to      varchar2(400);
+                  l_token   varchar2(200);
+                begin
+                  -- resolve the pending user: signed-in step-up, or the
+                  -- passwordless user waiting at the challenge
+                  if v('G_LOGIN_MODE') = 'passwordless' then
+                    l_to := v('G_MFA_USER');
+                  else
+                    l_to := v('APP_USER');
+                  end if;
+                  select id into l_user_id from lib_users
+                   where email_address = lower(l_to);
+
+                  l_token := lib_mfa_pkg.send_mfa_email_link(
+                    p_user_id         => l_user_id,
+                    p_apex_session_id => to_number(v('APP_SESSION')),
+                    p_base_url        => apex_page.get_url(p_page => 9997),
+                    p_expiry_minutes  => 10);
+
+                  apex_json.open_object;
+                  apex_json.write('ok', 'Y');
+                  apex_json.write('sent_to', l_to);
+                  apex_json.close_object;
+                exception
+                  when others then
+                    apex_json.open_object;
+                    apex_json.write('error', substr(sqlerrm, 1, 300));
+                    apex_json.close_object;
+                end;
+                ```
+        }
+        execution {
+            sequence: 15
+            point: ajaxCallback
+        }
+        advanced {
+            executionMappingIdentifier: 3070275942829089
+        }
+    )
+
     process login (
         name: Verify MFA and login
         type: executeCode
@@ -115,6 +180,8 @@ page 9997 (
                 ```plsql
                 declare
                   l_subject varchar2(400) := ai_login_util.mfa_subject;
+                  l_user_id number;
+                  l_how     varchar2(20);
                 begin
                   if l_subject is null or not ai_login_util.user_has_mfa(l_subject) then
                     -- the challenge was not reached via a valid sign-in step
@@ -123,24 +190,24 @@ page 9997 (
                   end if;
 
                   if v('G_LOGIN_MODE') = 'passwordless' then
-                    -- passwordless: the TOTP is the credential. ai_auth_config
-                    -- selects the lib-mfa-challenge scheme for this session, so
-                    -- authenticate validates the code; on success APEX logs the
-                    -- user in and ai_post_auth marks the session MFA-verified.
+                    -- passwordless: the entered code IS the credential
+                    -- (authenticator TOTP, emailed short code, or a one-time
+                    -- recovery code - see ai_login_util.authenticate_mfa_challenge).
                     apex_authentication.login(
                       p_username => l_subject,
                       p_password => :P9997_CODE);
                   else
-                    -- step-up: the password already signed the user in; a valid
-                    -- code lifts the session-level MFA requirement and sends
-                    -- the user home (mark_session_verified is autonomous, so
-                    -- the redirect cannot roll it back)
-                    if ai_login_util.validate_totp(l_subject, :P9997_CODE) = 1 then
+                    -- step-up: the password already signed the user in; any
+                    -- enrolled factor lifts the session-level MFA requirement
+                    select id into l_user_id from lib_users
+                     where email_address = lower(l_subject);
+                    l_how := ai_login_util.validate_any_mfa(l_user_id, :P9997_CODE);
+                    if l_how is not null then
                       ai_login_util.mark_session_verified;
                       apex_util.redirect_url(apex_page.get_url(p_page => 1));
                     else
                       apex_error.add_error(
-                        p_message        => 'Invalid authentication code.',
+                        p_message        => 'Invalid code - enter the authenticator code, the emailed code, or a recovery code.',
                         p_display_location => apex_error.c_inline_in_notification);
                     end if;
                   end if;
@@ -154,6 +221,42 @@ page 9997 (
         advanced {
             executionMappingIdentifier: 3070275942829088
         }
+    )
+
+    dynamicAction da-send-email-code (
+        name: send email code
+        execution {
+            sequence: 15
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @send-email-code
+        }
+        action send-email-code-call (
+            action: executeJsCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                jsCode: ```javascript
+apex.server.process("SEND_EMAIL_CODE_CB", null, {
+    dataType: "json",
+    success: function(data) {
+        if (data && data.error) {
+            apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
+            return;
+        }
+        apex.message.showPageSuccess("Code sent to " + (data.sent_to || "your email") + " (check Outbound Mail).");
+    },
+    error: function(jqXHR, textStatus) {
+        apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
+    }
+});
+```
+            }
+        )
     )
 
 )

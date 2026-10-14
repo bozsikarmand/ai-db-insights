@@ -31,6 +31,9 @@ window.checkMfaActive = function() {
     if (/MFA is active/i.test(st)) {
         apex.jQuery("#P22MFA_CODE").closest(".t-Form-fieldContainer").hide();
         apex.jQuery("#mfa-buttons").hide();
+        apex.jQuery("#rotate-buttons").show();
+    } else {
+        apex.jQuery("#rotate-buttons").hide();
     }
 };
 window.checkMfaActive();
@@ -116,6 +119,15 @@ window.checkMfaActive();
         layout {
             sequence: 22
             region: @mfa
+            slot: regionBody
+        }
+    )
+
+    pageItem P22RECOVERY (
+        type: hidden
+        layout {
+            sequence: 25
+            region: @pwless
             slot: regionBody
         }
     )
@@ -281,6 +293,23 @@ window.checkMfaActive();
         }
     )
 
+    region rotate-buttons (
+        name: Rotate Buttons
+        type: staticContent
+        layout {
+            sequence: 16
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            excludeTitleFromTranslation: false
+            htmlDomId: rotate-buttons
+        }
+    )
+
     region pwless (
         name: Passwordless Sign-in
         title: Passwordless sign-in (per-user setting)
@@ -350,6 +379,86 @@ window.checkMfaActive();
         }
     )
 
+    region recovery (
+        name: Recovery Codes
+        title: One-time recovery codes
+        type: dynamicContent
+        source {
+            language: plsql
+            plsqlFunctionBody:
+                ```plsql
+                declare
+                  l_codes varchar2(4000);
+                  l_html  varchar2(4000) := '';
+                  l_n     number;
+                begin
+                  l_codes := v('P22RECOVERY');
+                  if l_codes is not null then
+                    for c in (select column_value code from table(apex_string.split(l_codes, ':'))) loop
+                      l_html := l_html || '<code style="display:inline-block;margin:2px 6px 2px 0;padding:4px 10px;background:#f7f7f7;border:1px solid #ddd;border-radius:4px;font-size:13px;">'
+                                || apex_escape.html(c.code) || '</code>';
+                    end loop;
+                    return '<div style="margin:8px 0 0 0;padding:12px 16px;border-radius:6px;background-color:#fff8e6;border:1px solid #f0d9a0;color:#8a5a00;font-size:13px;">'
+                      || '<strong>Store these one-time recovery codes safely.</strong> Each works once if your authenticator is unavailable.<br>'
+                      || l_html || '</div>';
+                  elsif ai_login_util.user_has_mfa(v('APP_USER')) then
+                    l_n := lib_mfa_pkg.get_active_recovery_count_current;
+                    return '<div style="margin:8px 0 0 0;padding:10px 14px;border-radius:6px;background-color:#f7f7f7;border:1px solid #e0e0e0;font-size:13px;color:#333;">'
+                      || 'Active recovery codes: <strong>' || l_n || '</strong>. New codes are shown once after each (re-)enrollment.</div>';
+                  end if;
+                  return null;
+                end;
+                ```
+        }
+        layout {
+            sequence: 19
+            slot: body
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            excludeTitleFromTranslation: false
+            htmlDomId: recovery
+        }
+    )
+
+    button mfa-rotate (
+        buttonName: MFA_ROTATE
+        label: Re-enroll / rotate key
+        layout {
+            sequence: 10
+            region: @rotate-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+        }
+    )
+
+    button enable-mfa (
+        buttonName: MFA_CONFIRM
+        label: Enable MFA
+        layout {
+            sequence: 20
+            region: @mfa-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+        }
+    )
+
     button save-pwless (
         buttonName: SAVE_PWLESS
         label: Save sign-in preference
@@ -378,24 +487,6 @@ window.checkMfaActive();
         }
         appearance {
             buttonTemplate: @/text
-            templateOptions: #DEFAULT#
-        }
-        behavior {
-            action: definedByDynamicAction
-        }
-    )
-
-    button mfa-confirm (
-        buttonName: MFA_CONFIRM
-        label: Enable MFA
-        layout {
-            sequence: 20
-            region: @mfa-buttons
-            slot: next
-        }
-        appearance {
-            buttonTemplate: @/text
-            hot: true
             templateOptions: #DEFAULT#
         }
         behavior {
@@ -442,6 +533,79 @@ apex.server.process("SAVE_PWLESS_CB", {
         )
     )
 
+    dynamicAction da-enable-mfa (
+        name: enable MFA
+        execution {
+            sequence: 20
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @enable-mfa
+        }
+        action enable-mfa-call (
+            action: executeJsCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                jsCode: ```javascript
+apex.server.process("MFA_CONFIRM_CB", {
+    pageItems: "#P22MFA_CODE"
+}, {
+    dataType: "json",
+    success: function(data) {
+        if (data && data.error) {
+            apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
+            var r = apex.region("mfa-status"); if (r) { r.refresh(); }
+            return;
+        }
+        var r = apex.region("mfa-status"); if (r) { r.refresh(); }
+        var r = apex.region("mfa-secret"); if (r) { r.refresh(); }
+        apex.item("P22MFA_CODE").setValue("");
+        var r = apex.region("mfa-qr"); if (r && r.refresh) { r.refresh().always(window.drawMfaQr); }
+        var r = apex.region("recovery"); if (r) { r.refresh(); }
+        apex.jQuery("#P22MFA_CODE").closest(".t-Form-fieldContainer").hide();
+        apex.jQuery("#mfa-buttons").hide();
+        apex.message.showPageSuccess("MFA enabled via lib_mfa_pkg.");
+    },
+    error: function(jqXHR, textStatus) {
+        apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
+    }
+});
+```
+            }
+        )
+    )
+
+    dynamicAction da-rotate (
+        name: rotate enrollment
+        execution {
+            sequence: 5
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @mfa-rotate
+        }
+        action rotate-call (
+            action: executeJsCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                jsCode: ```javascript
+apex.jQuery("#rotate-buttons").hide();
+apex.jQuery("#P22MFA_CODE").closest(".t-Form-fieldContainer").show();
+apex.jQuery("#mfa-buttons").show();
+apex.message.showPageSuccess("Generate a new secret to rotate the key - recovery codes are re-minted.");
+```
+            }
+        )
+    )
+
     dynamicAction da-mfa-generate (
         name: mfa generate
         execution {
@@ -474,49 +638,6 @@ apex.server.process("MFA_GENERATE_CB", null, {
         apex.jQuery("#P22MFA_CODE").closest(".t-Form-fieldContainer").show();
         apex.jQuery("#mfa-buttons").show();
         apex.message.showPageSuccess("TOTP secret generated.");
-    },
-    error: function(jqXHR, textStatus) {
-        apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
-    }
-});
-```
-            }
-        )
-    )
-
-    dynamicAction da-mfa-confirm (
-        name: mfa confirm
-        execution {
-            sequence: 10
-        }
-        when {
-            event: click
-            selectionType: button
-            button: @mfa-confirm
-        }
-        action da-mfa-confirm-call (
-            action: executeJsCode
-            execution {
-                sequence: 10
-                fireOnInit: false
-            }
-            settings {
-                jsCode: ```javascript
-apex.server.process("MFA_CONFIRM_CB", { pageItems: "#P22MFA_CODE" }, {
-    dataType: "json",
-    success: function(data) {
-        if (data && data.error) {
-            apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
-            return;
-        }
-        var r = apex.region("mfa-status"); if (r) { r.refresh(); }
-        var r = apex.region("mfa-secret"); if (r) { r.refresh(); }
-        apex.item("P22MFA_CODE").setValue("");
-        var r = apex.region("mfa-qr"); if (r && r.refresh) { r.refresh().always(window.drawMfaQr); }
-        // MFA is now active - hide the enrollment controls
-        apex.jQuery("#P22MFA_CODE").closest(".t-Form-fieldContainer").hide();
-        apex.jQuery("#mfa-buttons").hide();
-        apex.message.showPageSuccess("MFA enabled via lib_mfa_pkg.");
     },
     error: function(jqXHR, textStatus) {
         apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
@@ -587,6 +708,71 @@ apex.server.process("MFA_CONFIRM_CB", { pageItems: "#P22MFA_CODE" }, {
         }
         advanced {
             executionMappingIdentifier: 47110401000000002011
+        }
+    )
+
+    process mfa-confirm2-cb (
+        name: MFA_CONFIRM_CB
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                  l_err varchar2(400);
+                begin
+                  begin
+                    declare
+                      l_ok      number;
+                      l_auth_id number;
+                    begin
+                      if v('P22MFA_SECRET') is null then
+                        raise_application_error(-20001, 'No pending secret - generate one first.');
+                      end if;
+                      l_ok := lib_mfa_pkg.validate_otp(v('P22MFA_SECRET'), to_number(:P22MFA_CODE));
+                      if l_ok = 1 then
+                        -- re-enrollment rotates the key: drop any existing
+                        -- authenticator for this user first
+                        delete from lib.lib_authenticator
+                        where user_id = to_number(v('G_USER_ID'));
+                        l_auth_id := lib_mfa_pkg.add_authenticator(to_number(v('G_USER_ID')), v('P22MFA_SECRET'));
+                        lib_mfa_pkg.enable_mfa_on_user(to_number(v('G_USER_ID')));
+                        -- the just-typed code is a valid OTP: mint a fresh batch
+                        -- of one-time recovery codes and show them exactly once
+                        declare
+                          l_codes varchar2(4000);
+                        begin
+                          l_codes := lib_mfa_pkg.regenerate_recovery_codes_current(p_otp => :P22MFA_CODE);
+                          apex_util.set_session_state('P22RECOVERY', l_codes);
+                        end;
+                        apex_util.set_session_state('P22MFA_STATUS', 'MFA enabled via lib_mfa_pkg.');
+                        apex_util.set_session_state('P22MFA_SECRET', null);
+                        apex_util.set_session_state('P22MFA_URI', null);
+                        :P22MFA_CODE := null;
+                      else
+                        apex_util.set_session_state('P22MFA_STATUS', 'Invalid code, MFA not enabled.');
+                      end if;
+                    exception
+                      when others then
+                        apex_util.set_session_state('P22MFA_STATUS', 'ERROR: ' || substr(sqlerrm, 1, 200));
+                    end;
+                    if v('P22MFA_STATUS') like 'ERROR%' then l_err := v('P22MFA_STATUS'); end if;
+                  end;
+                  apex_json.open_object;
+                  if l_err is not null then
+                    apex_json.write('error', l_err);
+                  else
+                    apex_json.write('ok', 'Y');
+                  end if;
+                  apex_json.close_object;
+                end;
+                ```
+        }
+        execution {
+            sequence: 30
+            point: ajaxCallback
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000002020
         }
     )
 
@@ -675,61 +861,6 @@ apex.server.process("MFA_CONFIRM_CB", { pageItems: "#P22MFA_CODE" }, {
         }
         advanced {
             executionMappingIdentifier: 47110401000000001098
-        }
-    )
-
-    process mfa_confirm_cb (
-        name: MFA_CONFIRM_CB
-        type: executeCode
-        source {
-            plsqlCode:
-                ```plsql
-                declare
-                  l_err varchar2(400);
-                begin
-                  declare
-                                        l_ok      number;
-                                        l_auth_id number;
-                                      begin
-                                        l_ok := lib_mfa_pkg.validate_otp(v('P22MFA_SECRET'), to_number(:P22MFA_CODE));
-                                        if l_ok = 1 then
-                                          -- re-enrollment rotates the key: drop any existing
-                                          -- authenticator for this user first
-                                          delete from lib.lib_authenticator
-                                          where user_id = to_number(v('G_USER_ID'));
-                                          l_auth_id := lib_mfa_pkg.add_authenticator(to_number(v('G_USER_ID')), v('P22MFA_SECRET'));
-                                          lib_mfa_pkg.enable_mfa_on_user(to_number(v('G_USER_ID')));
-                                          apex_util.set_session_state('P22MFA_STATUS', 'MFA enabled via lib_mfa_pkg.');
-                                          apex_util.set_session_state('P22MFA_SECRET', null);
-                                          apex_util.set_session_state('P22MFA_URI', null);
-                                          :P22MFA_CODE := null;
-                                        else
-                                          apex_util.set_session_state('P22MFA_STATUS', 'Invalid code, MFA not enabled.');
-                                        end if;
-                                      exception
-                                        when others then
-                                          apex_util.set_session_state('P22MFA_STATUS', 'ERROR: ' || substr(sqlerrm, 1, 200));
-                                      end;
-    if v('P22MFA_STATUS') like 'ERROR%' then l_err := v('P22MFA_STATUS'); end if;
-    if v('P22MFA_SECRET') like 'ERROR%' then l_err := v('P22MFA_SECRET'); end if;
-    if v('P22MFA_URI') like 'ERROR%' then l_err := v('P22MFA_URI'); end if;
-    if v('P22MFA_CODE') like 'ERROR%' then l_err := v('P22MFA_CODE'); end if;
-    apex_json.open_object;
-                  if l_err is not null then
-                    apex_json.write('error', l_err);
-                  else
-                    apex_json.write('ok', 'Y');
-                  end if;
-                  apex_json.close_object;
-                end;
-                ```
-        }
-        execution {
-            sequence: 20
-            point: ajaxCallback
-        }
-        advanced {
-            executionMappingIdentifier: 47110401000000001105
         }
     )
 

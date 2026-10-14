@@ -12,6 +12,8 @@ app AI-DB-INSIGHTS (
                   -- once the TOTP challenge has verified this APEX session.
                   -- user_has_mfa is false for the public user, so public pages
                   -- (and the login flow pages) are naturally left alone.
+                  -- verification is user+time based (ai_login_util), so the
+                  -- session-id rotation at login cannot strand it.
                   if ai_login_util.user_has_mfa(v('APP_USER'))
                      and not ai_login_util.session_verified
                      and to_number(v('APP_PAGE_ID')) not in (9997, 9998, 9999) then
