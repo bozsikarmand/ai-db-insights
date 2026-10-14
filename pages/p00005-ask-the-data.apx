@@ -19,11 +19,14 @@ page 5 (
             language: plsql
             plsqlFunctionBody:
                 ```plsql
+                declare
+                  l_html varchar2(32767);
                 begin
                   if v('P5_ANSWER') is not null then
-                    htp.p('<p style="font-size: 14px; margin: 0;">'
-                      || apex_escape.html(v('P5_ANSWER')) || '</p>');
+                    l_html := '<p style="font-size: 14px; margin: 0;">'
+                      || apex_escape.html(v('P5_ANSWER')) || '</p>';
                   end if;
+                  return l_html;
                 end;
                 ```
         }
@@ -50,11 +53,14 @@ page 5 (
             language: plsql
             plsqlFunctionBody:
                 ```plsql
+                declare
+                  l_html varchar2(32767);
                 begin
                   if v('P5_ERROR') is not null then
-                    htp.p('<p style="color: #b1460f;"><strong>'
-                      || apex_escape.html(v('P5_ERROR')) || '</strong></p>');
+                    l_html := '<p style="margin: 0; color: #b31212;">'
+                      || apex_escape.html(v('P5_ERROR')) || '</p>';
                   end if;
+                  return l_html;
                 end;
                 ```
         }
@@ -81,9 +87,7 @@ page 5 (
             plsqlFunctionBody:
                 ```plsql
                 begin
-                  if :P5_HTML is not null then
-                    htp.p(:P5_HTML);
-                  end if;
+                  return v('P5_HTML');
                 end;
                 ```
         }
@@ -249,13 +253,16 @@ page 5 (
             language: plsql
             plsqlFunctionBody:
                 ```plsql
+                declare
+                  l_html varchar2(32767);
                 begin
                   if v('P5_SQL') is not null then
-                    htp.p('<p style="margin: 0 0 8px 0;"><em>Source: '
-                      || apex_escape.html(v('P5_SOURCE')) || '</em></p>');
-                    htp.p('<pre style="white-space: pre-wrap; font-size: 12px;">'
-                      || apex_escape.html(v('P5_SQL')) || '</pre>');
+                    l_html := '<p style="margin: 0 0 8px 0;"><em>Source: '
+                      || apex_escape.html(v('P5_SOURCE')) || '</em></p>'
+                      || '<pre style="white-space: pre-wrap; font-size: 12px;">'
+                      || apex_escape.html(v('P5_SQL')) || '</pre>';
                   end if;
+                  return l_html;
                 end;
                 ```
         }
@@ -377,6 +384,9 @@ page 5 (
             buttonTemplate: @/text
             hot: true
             templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
         }
     )
 

@@ -6,6 +6,21 @@ page 22 (
         cursorFocus: firstItemOnPage
         warnOnUnsavedChanges: false
     }
+
+    javaScript {
+        fileUrls: ["#APP_FILES#qrcode.min.js"]
+        executeWhenPageLoads: ```javascript
+window.drawMfaQr = function() {
+    var el = document.getElementById("mfa-qr-img");
+    if (el && el.getAttribute("data-uri") && window.QRCode) {
+        el.innerHTML = "";
+        new QRCode(el, {text: el.getAttribute("data-uri"), width: 168,
+            height: 168, correctLevel: QRCode.CorrectLevel.M});
+    }
+};
+window.drawMfaQr();
+```
+    }
     security {
         authentication: required
         pageAccessProtection: unrestricted
@@ -130,16 +145,14 @@ page 22 (
             language: plsql
             plsqlFunctionBody:
                 ```plsql
+                declare
+                  l_html varchar2(4000);
                 begin
                   if v('P22MFA_URI') is not null then
-                    htp.p('<div id="mfa-qr" style="margin: 12px 0;" data-uri="'
-                      || apex_escape.html_attribute(v('P22MFA_URI')) || '"></div>');
-                    htp.p('<script src="#APP_FILES#qrcode.min.js"></script>');
-                    htp.p('<script>(function(){var el=document.getElementById("mfa-qr");'
-                      || 'if(el&&el.getAttribute("data-uri")){'
-                      || 'new QRCode(el,{text:el.getAttribute("data-uri"),width:168,'
-                      || 'height:168,correctLevel:QRCode.CorrectLevel.M});}})();</script>');
+                    l_html := '<div id="mfa-qr-img" style="margin: 12px 0;" data-uri="'
+                      || apex_escape.html_attribute(v('P22MFA_URI')) || '"></div>';
                   end if;
+                  return l_html;
                 end;
                 ```
         }
@@ -233,7 +246,7 @@ apex.server.process("MFA_GENERATE_CB", null, {
         apex.item("P22MFA_STATUS").refresh();
         apex.item("P22MFA_SECRET").refresh();
         apex.item("P22MFA_URI").refresh();
-        var r = apex.region("mfa-qr"); if (r) { r.refresh(); }
+        var r = apex.region("mfa-qr"); if (r && r.refresh) { r.refresh().always(window.drawMfaQr); }
         apex.message.alert("TOTP secret generated.");
     },
     error: function(jqXHR, textStatus) {
@@ -274,7 +287,7 @@ apex.server.process("MFA_CONFIRM_CB", { pageItems: "#P22MFA_CODE" }, {
         apex.item("P22MFA_SECRET").refresh();
         apex.item("P22MFA_URI").refresh();
         apex.item("P22MFA_CODE").refresh();
-        var r = apex.region("mfa-qr"); if (r) { r.refresh(); }
+        var r = apex.region("mfa-qr"); if (r && r.refresh) { r.refresh().always(window.drawMfaQr); }
         apex.message.alert("MFA enabled via lib_mfa_pkg.");
     },
     error: function(jqXHR, textStatus) {

@@ -374,6 +374,9 @@ page 1 (
             hot: true
             templateOptions: #DEFAULT#
         }
+        behavior {
+            action: definedByDynamicAction
+        }
     )
 
 

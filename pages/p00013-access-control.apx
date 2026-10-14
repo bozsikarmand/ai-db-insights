@@ -627,6 +627,9 @@ page 13 (
             hot: true
             templateOptions: #DEFAULT#
         }
+        behavior {
+            action: definedByDynamicAction
+        }
     )
 
     button save-setting (
@@ -641,6 +644,9 @@ page 13 (
             buttonTemplate: @/text
             hot: true
             templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
         }
     )
 
