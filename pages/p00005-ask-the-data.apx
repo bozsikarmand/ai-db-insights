@@ -251,7 +251,8 @@ page 5 (
                 ```plsql
                 begin
                   if v('P5_SQL') is not null then
-                    htp.p('<p style="margin: 0 0 8px 0;"><em>Source: &P5_SOURCE.</em></p>');
+                    htp.p('<p style="margin: 0 0 8px 0;"><em>Source: '
+                      || apex_escape.html(v('P5_SOURCE')) || '</em></p>');
                     htp.p('<pre style="white-space: pre-wrap; font-size: 12px;">'
                       || apex_escape.html(v('P5_SQL')) || '</pre>');
                   end if;
@@ -398,20 +399,23 @@ page 5 (
             }
             settings {
                 jsCode: ```javascript
+var sp$ = apex.util.showSpinner($("body"));
 apex.server.process("ASK_CB", { pageItems: "#P5_QUESTION" }, {
     dataType: "json",
     success: function(data) {
+        sp$.remove();
         if (data && data.error) {
             apex.message.alert("Failed: " + data.error);
             return;
         }
-        apex.region("ai-results").refresh();
-        apex.region("ai-answer").refresh();
-        apex.region("ai-error").refresh();
-        apex.region("generated-sql").refresh();
+        ["ai-results", "ai-answer", "ai-error", "generated-sql"].forEach(function(id) {
+            var r = apex.region(id);
+            if (r) { r.refresh(); }
+        });
         apex.message.alert("Question processed.");
     },
     error: function(jqXHR, textStatus) {
+        sp$.remove();
         apex.message.alert("Failed: " + textStatus);
     }
 });

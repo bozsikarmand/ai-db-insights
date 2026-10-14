@@ -233,7 +233,7 @@ apex.server.process("MFA_GENERATE_CB", null, {
         apex.item("P22MFA_STATUS").refresh();
         apex.item("P22MFA_SECRET").refresh();
         apex.item("P22MFA_URI").refresh();
-        apex.region("mfa-qr").refresh();
+        var r = apex.region("mfa-qr"); if (r) { r.refresh(); }
         apex.message.alert("TOTP secret generated.");
     },
     error: function(jqXHR, textStatus) {
@@ -274,7 +274,7 @@ apex.server.process("MFA_CONFIRM_CB", { pageItems: "#P22MFA_CODE" }, {
         apex.item("P22MFA_SECRET").refresh();
         apex.item("P22MFA_URI").refresh();
         apex.item("P22MFA_CODE").refresh();
-        apex.region("mfa-qr").refresh();
+        var r = apex.region("mfa-qr"); if (r) { r.refresh(); }
         apex.message.alert("MFA enabled via lib_mfa_pkg.");
     },
     error: function(jqXHR, textStatus) {
