@@ -53,7 +53,9 @@ page 9996 (
             plsqlFunctionBody:
                 ```plsql
                 begin
-                  return ai_login_util.mfa_subject;
+                  return case when lower(v('APP_USER')) in
+                       ('nobody', 'anonymous', 'public', 'apex_public_user')
+                       then null else lower(v('APP_USER')) end;
                 end;
                 ```
         }
@@ -114,7 +116,7 @@ page 9996 (
             plsqlCode:
                 ```plsql
                 declare
-                  l_subject varchar2(400) := ai_login_util.mfa_subject;
+                  l_subject varchar2(400) := lower(v('APP_USER'));
                   l_user_id number;
                 begin
                   if l_subject is null or not ai_login_util.user_has_mfa(l_subject) then
@@ -124,7 +126,7 @@ page 9996 (
                   end if;
 
                   select id into l_user_id from lib_users
-                   where email_address = lower(l_subject);
+                   where email_address = l_subject;
                   if not lib_mfa_pkg.validate_recovery_code(l_user_id, upper(trim(:P9996_CODE))) then
                     apex_error.add_error(
                       p_message        => 'Invalid or already used recovery code.',
@@ -132,24 +134,10 @@ page 9996 (
                     return;
                   end if;
 
-                  if lower(nvl(v('APP_USER'), 'nobody')) = lower(l_subject) then
-                    -- step-up: the password already signed the user in; the code
-                    -- lifts the session-level MFA requirement
-                    ai_login_util.mark_session_verified;
-                    apex_util.redirect_url(apex_page.get_url(p_page => 1));
-                  else
-                    -- passwordless: same mechanism as page 9997 - the code is the
-                    -- password under the challenge scheme. this process already
-                    -- validated (consumed) the single-use code, so note it as
-                    -- accepted: the scheme's authenticate call replays the
-                    -- acceptance instead of re-validating the consumed code
-                    ai_login_util.note_recovery_accepted(l_user_id, upper(trim(:P9996_CODE)));
-                    apex_util.set_session_state('G_USER_ID', to_char(l_user_id));
-                    ai_login_util.mark_session_verified;
-                    apex_authentication.login(
-                      p_username => l_subject,
-                      p_password => upper(trim(:P9996_CODE)));
-                  end if;
+                  -- step-up: the password already signed the user in; the
+                  -- recovery code lifts the session-level MFA requirement
+                  ai_login_util.mark_session_verified;
+                  apex_util.redirect_url(apex_page.get_url(p_page => 1));
                 end;
                 ```
         }
@@ -158,7 +146,7 @@ page 9996 (
             point: afterSubmit
         }
         advanced {
-            executionMappingIdentifier: 3070275942829090
+            executionMappingIdentifier: 3070275942829092
         }
     )
 

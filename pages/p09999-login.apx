@@ -57,7 +57,7 @@ page 9999 (
             customAttributes: autocomplete="username"
         }
         sessionState {
-            storage: request
+            storage: session
         }
     )
 
@@ -79,52 +79,20 @@ page 9999 (
         }
     )
 
-    process decide-next-step (
-        name: Decide next step
-        type: executeCode
-        source {
-            plsqlCode:
-                ```plsql
-                declare
-                  l_user_id number;
-                begin
-                  begin
-                    select id into l_user_id
-                      from lib_users
-                     where email_address = lower(:P9999_USERNAME);
-                  exception
-                    when no_data_found then
-                      apex_error.add_error(
-                        p_message        => 'No account found for "' || :P9999_USERNAME || '".',
-                        p_display_location => apex_error.c_inline_in_notification);
-                      return;
-                  end;
 
-                  -- a fresh sign-in starts: stale verification windows from a
-                  -- previous session must not skip the upcoming challenge
-                  ai_login_util.purge_user_verifications(l_user_id);
-                  apex_util.set_session_state('G_LOGIN_USER', lower(:P9999_USERNAME));
 
-                  if ai_login_util.passwordless_enabled(l_user_id)
-                     and ai_login_util.user_has_mfa(lower(:P9999_USERNAME)) then
-                    -- simplified sign-in: passwordless, straight to the MFA
-                    -- challenge; ai_auth_config selects the challenge scheme
-                    apex_util.set_session_state('G_LOGIN_MODE', 'passwordless');
-                    apex_util.set_session_state('G_MFA_USER', lower(:P9999_USERNAME));
-                    apex_util.redirect_url(apex_page.get_url(p_page => 9997, p_clear_cache => '9997'));
-                  else
-                    apex_util.set_session_state('G_LOGIN_MODE', 'standard');
-                    apex_util.redirect_url(apex_page.get_url(p_page => 9998, p_clear_cache => '9998'));
-                  end if;
-                end;
-                ```
-        }
+
+    branch to-credentials (
+        name: Go to credentials
         execution {
             sequence: 20
-            point: afterSubmit
+            point: afterProcessing
         }
-        advanced {
-            executionMappingIdentifier: 3070275942829086
+        behavior {
+            target: {
+                page: 9998
+                clearCache: 9998
+            }
         }
     )
 

@@ -33,15 +33,6 @@ app AI-DB-INSIGHTS (
     appItem G_USER_ID (
         scope: app
     )
-    appItem G_LOGIN_USER (
-        scope: app
-    )
-    appItem G_MFA_USER (
-        scope: app
-    )
-    appItem G_LOGIN_MODE (
-        scope: app
-    )
     genAI {
         service: @groq
     }

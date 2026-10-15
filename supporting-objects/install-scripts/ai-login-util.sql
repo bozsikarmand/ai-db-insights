@@ -1,18 +1,28 @@
+-- Login-flow helpers. The sign-in is driven by the authentication schemes
+-- and apex_authentication, not by page processes:
+--
+--   9999 (email) -> 9998 (credentials) -> apex_authentication.login ->
+--   scheme chosen by ai_auth_config:
+--     * default (LIB Authentication): the LIB validates the password; the
+--       app-level guard sends MFA-enrolled users to the challenge (9997),
+--       where any enrolled factor lifts the session requirement.
+--     * LIB MFA Challenge: selected for passwordless-enabled accounts
+--       (their credential is an MFA code). authenticate_mfa_challenge
+--       validates the code; the scheme's post-login procedure marks the
+--       session verified. Recovery codes work here too (single-use replay
+--       is handled inside the authenticate function).
+--
+-- The scheme choice is derived from the account's own passwordless setting
+-- (APP_USER for established sessions, the submitted login page's username
+-- during the login request), so it is stable for the lifetime of a session
+-- without any global scratch items. The configuration procedure is invoked
+-- on every request (APEX switch-in-session behaviour), which this design
+-- tolerates.
+
 create or replace package ai_login_util as
   /**
-   * Login-flow helpers for the multi-step, multi-scheme sign-in.
-   *
-   * Flows:
-   *   standard    email (9999) -> password (9998) -> login under lib-custom ->
-   *               ai_post_auth sends MFA-enrolled users to the TOTP challenge
-   *               (9997); lib_mfa_pkg.is_session_mfa_verified gates the app.
-   *   simplified  email (9999) -> TOTP challenge (9997) with no password page;
-   *               the app-level authentication configuration procedure
-   *               (ai_auth_config) selects the lib-mfa-challenge scheme, whose
-   *               authenticate function treats the 6-digit code as the password.
-   *
-   * The active scheme is chosen per session by ai_auth_config (app Security
-   * attribute) from the G_LOGIN_MODE session item - no URL-request switching.
+   * Login-flow helpers for the scheme-driven multi-step sign-in.
+   * See the file header above for the flows and the scheme selection.
    */
 
   -- plaintext MFA encryption key (same one lib_mfa_pkg uses for secrets)
@@ -47,9 +57,8 @@ create or replace package ai_login_util as
   -- Autonomous: the login flow's rollback must not resurrect old rows.
   procedure purge_user_verifications(p_user_id in number);
 
-  -- the account the MFA challenge should validate against: the pending
-  -- passwordless user, or the already signed-in step-up user
-  function mfa_subject return varchar2;
+  -- lib user id for an email address (null when unknown)
+  function user_id(p_email in varchar2) return number;
 
   -- current lib user id: G_USER_ID when present, else the APP_USER lookup
   -- (the step-up MFA challenge runs before the login completes)
@@ -180,7 +189,10 @@ create or replace package body ai_login_util as
       from ai_user_prefs
      where user_id = p_user_id
        and pref_key = 'login.passwordless';
-    return l_v = 'Y';
+    -- never null: a disabled opt-in stores a null pref_value, and the
+    -- callers use this in boolean logic (not x, server-side conditions)
+    -- where null would silently behave as false in BOTH branches
+    return l_v is not null and l_v = 'Y';
   exception
     when no_data_found then
       return false;
@@ -260,28 +272,49 @@ create or replace package body ai_login_util as
     return lib_mfa_pkg.is_session_mfa_verified(to_number(v('APP_SESSION')));
   end session_verified;
 
-  function mfa_subject return varchar2 is
+  function user_id(p_email in varchar2) return number is
+    l_id number;
   begin
-    -- passwordless flow carries the pending user; step-up flow is already
-    -- signed in so APP_USER is the subject
-    return nvl(v('G_MFA_USER'), v('APP_USER'));
-  end mfa_subject;
+    select id into l_id
+      from lib_users
+     where email_address = lower(p_email);
+    return l_id;
+  exception
+    when no_data_found then
+      return null;
+  end user_id;
 
 end ai_login_util;
 /
 
 -- Application-level authentication configuration procedure (app Security
--- attribute). Runs when APEX needs the session's scheme: the passwordless
--- mode selects the MFA-challenge scheme, everything else the app default.
--- Must return a consistent value for the lifetime of a session, hence
--- G_LOGIN_MODE is kept for the whole session (cleared only at logout).
+-- attribute). Consulted on every request (APEX switch-in-session
+-- behaviour); derives the scheme from the account itself, so it stays
+-- consistent for the lifetime of a session without any scratch items.
 create or replace procedure ai_auth_config(
   p_conf in out nocopy apex_authentication.t_configuration
 ) is
+  l_user    varchar2(400) := lower(v('APP_USER'));
+  l_pending varchar2(400);
 begin
-  if v('G_LOGIN_MODE') = 'passwordless' then
-    -- note: authentication_name takes the scheme NAME, not the static id
-    p_conf.authentication_name := 'LIB MFA Challenge';
+  if l_user is null or l_user in ('nobody', 'anonymous', 'public', 'apex_public_user') then
+    -- Login request: the account being signed in is named by the login
+    -- page's username item (persists in session state from page 9999).
+    -- Passwordless accounts authenticate with an MFA code, so the
+    -- challenge scheme handles their credential; everyone else keeps the
+    -- app default, where the LIB validates the password.
+    l_pending := lower(v('P9999_USERNAME'));
+    if l_pending is not null
+       and ai_login_util.passwordless_enabled(ai_login_util.user_id(l_pending)) then
+      p_conf.authentication_name := 'LIB MFA Challenge';
+    end if;
+  else
+    -- Established session: keep the choice stable. A passwordless-enabled
+    -- account always signs in through the challenge scheme, so every one
+    -- of its sessions runs under it; everyone else stays on the default.
+    if ai_login_util.passwordless_enabled(ai_login_util.user_id(l_user)) then
+      p_conf.authentication_name := 'LIB MFA Challenge';
+    end if;
   end if;
 end ai_auth_config;
 /

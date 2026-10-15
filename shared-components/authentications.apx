@@ -18,7 +18,7 @@ authentication lib-mfa-challenge (
     }
     loginProcessing {
         switchInSession: true
-        postAuthenticationProcedureName: ai_post_auth
+        postAuthenticationProcedureName: ai_post_auth_challenge
     }
 )
 

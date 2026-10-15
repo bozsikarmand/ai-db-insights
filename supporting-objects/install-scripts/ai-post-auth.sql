@@ -1,3 +1,18 @@
+-- Post-login processing, split by scheme so each scheme owns its own
+-- bookkeeping:
+--
+--   ai_post_auth            (LIB Authentication / default): establish the
+--                           LIB session record and the G_USER_ID contract
+--                           item. MFA-enrolled users are routed to the
+--                           challenge page by the app-level "Enforce MFA
+--                           verification" process - a redirect here would
+--                           abort the login before APEX commits the session
+--                           (verified empirically).
+--
+--   ai_post_auth_challenge  (LIB MFA Challenge): the authenticate function
+--                           already validated an MFA code (TOTP, emailed
+--                           short code, or a one-time recovery code), so the
+--                           session is MFA-verified the moment it exists.
 create or replace procedure ai_post_auth is
   l_user_id number;
   l_ok      boolean;
@@ -13,23 +28,15 @@ begin
     p_ip_address      => owa_util.get_cgi_env('REMOTE_ADDR'),
     p_user_agent      => owa_util.get_cgi_env('HTTP_USER_AGENT'),
     p_apex_session_id => to_number(v('APP_SESSION')));
+exception
+  when others then null;
+end;
+/
 
-  -- Multi-step sign-in bookkeeping: accounts with MFA on must pass the TOTP
-  -- challenge before using the app. Passwordless logins (lib-mfa-challenge
-  -- scheme) are verified by the code itself - mark them straight away.
-  -- NOTE: a redirect here would abort the login before APEX commits the
-  -- session (verified empirically); unverified users are routed to the
-  -- challenge page by the app-level "Enforce MFA verification" process
-  -- instead, so the session is fully established by then.
-  if ai_login_util.user_has_mfa(v('APP_USER'))
-     and v('G_LOGIN_MODE') = 'passwordless' then
-    ai_login_util.mark_session_verified;
-  end if;
-
-  -- login-flow scratch items (G_LOGIN_MODE intentionally survives: the auth
-  -- configuration procedure must return a consistent scheme per session)
-  apex_util.set_session_state('G_LOGIN_USER', null, p_commit => false);
-  apex_util.set_session_state('G_MFA_USER', null, p_commit => false);
+create or replace procedure ai_post_auth_challenge is
+begin
+  ai_post_auth;
+  ai_login_util.mark_session_verified;
 exception
   when others then null;
 end;

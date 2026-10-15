@@ -53,7 +53,9 @@ page 9997 (
             plsqlFunctionBody:
                 ```plsql
                 begin
-                  return ai_login_util.mfa_subject;
+                  return case when lower(v('APP_USER')) in
+                       ('nobody', 'anonymous', 'public', 'apex_public_user')
+                       then null else lower(v('APP_USER')) end;
                 end;
                 ```
         }
@@ -153,18 +155,11 @@ page 9997 (
                 ```plsql
                 declare
                   l_user_id number;
-                  l_to      varchar2(400);
+                  l_to      varchar2(400) := lower(v('APP_USER'));
                   l_token   varchar2(200);
                 begin
-                  -- resolve the pending user: signed-in step-up, or the
-                  -- passwordless user waiting at the challenge
-                  if v('G_LOGIN_MODE') = 'passwordless' then
-                    l_to := v('G_MFA_USER');
-                  else
-                    l_to := v('APP_USER');
-                  end if;
                   select id into l_user_id from lib_users
-                   where email_address = lower(l_to);
+                   where email_address = l_to;
 
                   l_token := lib_mfa_pkg.send_mfa_email_link(
                     p_user_id         => l_user_id,
@@ -200,7 +195,7 @@ page 9997 (
             plsqlCode:
                 ```plsql
                 declare
-                  l_subject varchar2(400) := ai_login_util.mfa_subject;
+                  l_subject varchar2(400) := lower(v('APP_USER'));
                   l_user_id number;
                   l_how     varchar2(20);
                 begin
@@ -210,27 +205,20 @@ page 9997 (
                     return;
                   end if;
 
-                  if v('G_LOGIN_MODE') = 'passwordless' then
-                    -- passwordless: the entered code IS the credential
-                    -- (authenticator TOTP, emailed short code, or a one-time
-                    -- recovery code - see ai_login_util.authenticate_mfa_challenge).
-                    apex_authentication.login(
-                      p_username => l_subject,
-                      p_password => :P9997_CODE);
+                  -- step-up: the password already signed the user in; any
+                  -- enrolled factor (authenticator TOTP, emailed short code,
+                  -- or a one-time recovery code) lifts the session-level
+                  -- MFA requirement
+                  select id into l_user_id from lib_users
+                   where email_address = l_subject;
+                  l_how := ai_login_util.validate_any_mfa(l_user_id, :P9997_CODE);
+                  if l_how is not null then
+                    ai_login_util.mark_session_verified;
+                    apex_util.redirect_url(apex_page.get_url(p_page => 1));
                   else
-                    -- step-up: the password already signed the user in; any
-                    -- enrolled factor lifts the session-level MFA requirement
-                    select id into l_user_id from lib_users
-                     where email_address = lower(l_subject);
-                    l_how := ai_login_util.validate_any_mfa(l_user_id, :P9997_CODE);
-                    if l_how is not null then
-                      ai_login_util.mark_session_verified;
-                      apex_util.redirect_url(apex_page.get_url(p_page => 1));
-                    else
-                      apex_error.add_error(
-                        p_message        => 'Invalid code - enter the authenticator code, the emailed code, or a recovery code.',
-                        p_display_location => apex_error.c_inline_in_notification);
-                    end if;
+                    apex_error.add_error(
+                      p_message        => 'Invalid code - enter the authenticator code, the emailed code, or a recovery code.',
+                      p_display_location => apex_error.c_inline_in_notification);
                   end if;
                 end;
                 ```
@@ -240,7 +228,7 @@ page 9997 (
             point: afterSubmit
         }
         advanced {
-            executionMappingIdentifier: 3070275942829088
+            executionMappingIdentifier: 3070275942829091
         }
     )
 
