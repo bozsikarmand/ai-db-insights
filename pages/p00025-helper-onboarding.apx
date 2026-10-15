@@ -52,11 +52,11 @@ page 25 (
         }
     )
 
-    region onboarding (
+    region onboarding-intro (
         name: Helper registration
         type: staticContent
         layout {
-            sequence: 10
+            sequence: 9
             slot: body
         }
         appearance {
@@ -65,6 +65,19 @@ page 25 (
         }
         source {
             htmlCode: Complete your helper profile to verify your account. Until then the rest of the application stays locked - just like the dispatch office checking your papers before handing you the keys.
+        }
+    )
+
+    region onboarding (
+        name: Helper profile
+        type: staticContent
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
         }
     )
 
