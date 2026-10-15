@@ -803,6 +803,11 @@ apex.server.process("PLAN_ROUTE_CB", {
                 }
             });
         }
+    },
+    error: function(jqXHR, textStatus) {
+        apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
+    }
+});
 ```
             }
         )
