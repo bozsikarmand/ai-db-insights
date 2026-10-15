@@ -136,6 +136,21 @@ list navigation-menu (
         }
     )
 
+    entry helper-registration (
+        label: Helper Registration
+        icon {
+            imageIconCssClasses: fa-id-badge
+        }
+        layout {
+            sequence: 76
+        }
+        link {
+            target: {
+                page: 25
+            }
+        }
+    )
+
     entry home (
         label: Home
         icon {

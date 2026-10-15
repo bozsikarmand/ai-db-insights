@@ -17,7 +17,8 @@ exception when others then null;
 end;
 /
 
-delete from ai_helper_routes;
+delete from ai_helper_routes
+ where helper_id in (select id from ai_helpers where user_id is null);
 
 -- Backbone: connect the geolocated stores west-to-east so the network is
 -- connected. Covered cyclically by the VERIFIED helpers (Toth Bea is skipped).

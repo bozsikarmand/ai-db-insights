@@ -33,6 +33,28 @@ apex.jQuery("#route-map").on("spatialmapclick", function(ev, data) {
 ```
     }
 
+    process reset-plan (
+        name: Reset planned route
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                -- fresh start on every page load: a previously planned
+                -- route must not linger on the map with no way to remove it
+                delete from ai_route_current
+                 where apex_session_id = to_number(v('APP_SESSION'));
+                apex_util.set_session_state('P24_PLAN', null, p_commit => false);
+                ```
+        }
+        execution {
+            sequence: 5
+            point: beforeHeader
+        }
+        advanced {
+            executionMappingIdentifier: 3070275942829210
+        }
+    )
+
     region plan-intro (
         name: How the planner works
         title: Floyd-Warshall route planner over the rescue network
@@ -259,6 +281,23 @@ apex.jQuery("#route-map").on("spatialmapclick", function(ev, data) {
         }
     )
 
+    button clear-route (
+        buttonName: CLEAR_ROUTE
+        label: Clear route
+        layout {
+            sequence: 26
+            region: @plan-controls
+            slot: regionBody
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+        }
+    )
+
     region plan-result (
         name: Dispatch plan
         type: dynamicContent
@@ -272,7 +311,8 @@ apex.jQuery("#route-map").on("spatialmapclick", function(ev, data) {
                 begin
                   l_v := v('P24_PLAN');
                   if l_v is null then
-                    return null;
+                    return '<div style="margin:8px 0 0 0;padding:12px 16px;border-radius:6px;background-color:#f7f7f7;border:1px dashed #ccc;color:#666;font-size:13px;line-height:1.6;">'
+                      || 'No plan yet. Click the map to report an incident, pick a destination help point and an animal size, then press <strong>Plan route</strong>.</div>';
                   end if;
                   if json_value(l_v, '$.error') is not null then
                     return '<div style="margin:8px 0 0 0;padding:10px 14px;border-radius:6px;background-color:#fff0f0;border:1px solid #f5c6c6;color:#a11212;font-size:13px;">'
@@ -295,7 +335,7 @@ apex.jQuery("#route-map").on("spatialmapclick", function(ev, data) {
                               then '<td style="padding:5px 8px;border-bottom:1px solid #eee;">'
                               else '<td style="padding:5px 8px;border-bottom:1px solid #eee;background:#fff8e6;color:#8a5a00;">' end
                       || apex_escape.html(l.helper)
-                      || case when l.fits = 'N' then ' - does not fit, upgrade needed' end
+                      || case when l.fits = 'N' then ' - does not fit, upgrade requested (helper notified)' end
                       || '</td></tr>';
                   end loop;
                   return '<div style="margin:8px 0 0 0;padding:12px 16px;border-radius:6px;background-color:#f0f7ff;border:1px solid #b8d4f0;color:#0b3d66;font-size:13px;line-height:1.6;">'
@@ -726,6 +766,40 @@ apex.server.process("TRANSPORT_ADV_CB", {
         }
     )
 
+    dynamicAction da-clear-route (
+        name: clear planned route
+        execution {
+            sequence: 18
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @clear-route
+        }
+        action clear-route-call (
+            action: executeJsCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                jsCode: ```javascript
+apex.server.process("CLEAR_ROUTE_CB", null, {
+    dataType: "json",
+    success: function() {
+        var m = apex.region("route-map"); if (m) { m.refresh(); }
+        var r = apex.region("plan-result"); if (r) { r.refresh(); }
+        apex.message.showPageSuccess("Planned route cleared.");
+    },
+    error: function(jqXHR, textStatus) {
+        apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
+    }
+});
+```
+            }
+        )
+    )
+
     dynamicAction da-plan-route (
         name: plan route
         execution {
@@ -926,6 +1000,31 @@ apex.server.process("PLAN_ROUTE_CB", {
         }
         advanced {
             executionMappingIdentifier: 47110401000000004008
+        }
+    )
+
+    process clear-route-cb (
+        name: CLEAR_ROUTE_CB
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                begin
+                  delete from ai_route_current
+                   where apex_session_id = to_number(v('APP_SESSION'));
+                  apex_util.set_session_state('P24_PLAN', null, p_commit => false);
+                  apex_json.open_object;
+                  apex_json.write('ok', 'Y');
+                  apex_json.close_object;
+                end;
+                ```
+        }
+        execution {
+            sequence: 33
+            point: ajaxCallback
+        }
+        advanced {
+            executionMappingIdentifier: 3070275942829211
         }
     )
 

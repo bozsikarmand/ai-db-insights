@@ -191,8 +191,9 @@ create or replace package body ai_routing_pkg as
       declare
         l_prev   pls_integer := l_node;
         l_leg_km number;
-        l_helper varchar2(400);
-        l_fitflg varchar2(1) := 'Y';
+        l_helper    varchar2(400);
+        l_helper_id number;
+        l_fitflg    varchar2(1) := 'Y';
       begin
         l_node := l_next(l_prev || ':' || l_tgt);
         exit when l_node is null or l_node = -1;
@@ -207,10 +208,11 @@ create or replace package body ai_routing_pkg as
         declare l_trunk number;
         begin
           select helper_name || ' - ' || vehicle_type || ' (' || trunk_size_cm || ' cm)',
+                 id,
                  trunk_size_cm
-            into l_helper, l_trunk
+            into l_helper, l_helper_id, l_trunk
             from (
-              select h.helper_name, h.vehicle_type, h.trunk_size_cm
+              select h.id, h.helper_name, h.vehicle_type, h.trunk_size_cm
                 from ai_helper_routes r
                 join ai_helpers h on h.id = r.helper_id
                where h.verified
@@ -223,8 +225,20 @@ create or replace package body ai_routing_pkg as
         exception
           when no_data_found then
             l_helper := 'no verified helper';
+            l_helper_id := null;
             l_fitflg := 'N';
         end;
+
+        -- the helper covering this leg is asked to upgrade instead of being
+        -- dropped: one pending request per helper at a time
+        if l_fitflg = 'N' and l_helper_id is not null then
+          insert into ai_helper_upgrades (helper_id, required_trunk_cm, leg_label)
+          select l_helper_id, l_req, l_name(l_prev) || ' -> ' || l_name(l_node)
+            from dual
+           where not exists (select 1 from ai_helper_upgrades
+                              where helper_id = l_helper_id
+                                and status = 'PENDING');
+        end if;
         l_leg_km := round(l_h(l_prev || ':' || l_node) / 1000, 1);
         if l_steps > 2 then l_legs := l_legs || ','; end if;
         l_legs := l_legs || json_object(
@@ -232,6 +246,7 @@ create or replace package body ai_routing_pkg as
           'to'        value l_name(l_node),
           'km'        value l_leg_km,
           'by'        value l_helper,
+          'helper_id' value l_helper_id,
           'fits'      value l_fitflg,
           'from_lng'  value l_lng(l_prev),
           'from_lat'  value l_lat(l_prev),

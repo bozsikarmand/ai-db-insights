@@ -1,0 +1,511 @@
+page 25 (
+    name: Helper Onboarding
+    alias: HELPER-ONBOARDING
+    title: &APP_TITLE. - Helper Registration
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
+    security {
+        authentication: required
+        pageAccessProtection: unrestricted
+    }
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+
+    region back-buttons (
+        name: Back
+        type: staticContent
+        layout {
+            sequence: 5
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button back (
+        buttonName: BACK
+        label: Back
+        layout {
+            sequence: 10
+            region: @back-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: [
+                #DEFAULT#
+                t-Button--iconLeft
+            ]
+            icon: fa-chevron-left
+        }
+        behavior {
+            action: redirectThisApp
+            target: {
+                page: 1
+            }
+        }
+    )
+
+    region onboarding (
+        name: Helper registration
+        type: staticContent
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        source {
+            htmlCode: Complete your helper profile to verify your account. Until then the rest of the application stays locked - just like the dispatch office checking your papers before handing you the keys.
+        }
+    )
+
+    pageItem P25_NAME (
+        type: textField
+        label {
+            label: Full name
+        }
+        layout {
+            sequence: 10
+            region: @onboarding
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+        validation {
+            maxLength: 200
+            valueRequired: true
+        }
+        source {
+            type: functionBody
+            language: plsql
+            plsqlFunctionBody:
+                ```plsql
+                declare
+                  l_v varchar2(200);
+                begin
+                  select nvl(h.helper_name, trim(u.first_name || ' ' || u.last_name))
+                    into l_v
+                    from lib_users u
+                    left join ai_helpers h on h.user_id = u.id
+                   where u.id = ai_login_util.current_user_id;
+                  return l_v;
+                exception
+                  when no_data_found then return null;
+                end;
+                ```
+        }
+    )
+
+    pageItem P25_PHONE (
+        type: textField
+        label {
+            label: Phone
+        }
+        layout {
+            sequence: 20
+            region: @onboarding
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+        validation {
+            maxLength: 40
+            valueRequired: true
+        }
+        source {
+            type: functionBody
+            language: plsql
+            plsqlFunctionBody:
+                ```plsql
+                declare
+                  l_v varchar2(40);
+                begin
+                  select h.phone into l_v
+                    from ai_helpers h
+                   where h.user_id = ai_login_util.current_user_id;
+                  return l_v;
+                exception
+                  when no_data_found then return null;
+                end;
+                ```
+        }
+    )
+
+    pageItem P25_CAR_TYPE_ID (
+        type: selectList
+        label {
+            label: Vehicle (trunk size from the catalog)
+        }
+        lov {
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select car_type || ' - ' || trunk_size_cm || ' cm trunk' as d,
+                       id as r
+                  from ai_car_types
+                 order by trunk_size_cm
+                ```
+        }
+        layout {
+            sequence: 30
+            region: @onboarding
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+        validation {
+            valueRequired: true
+        }
+        source {
+            type: functionBody
+            language: plsql
+            plsqlFunctionBody:
+                ```plsql
+                declare
+                  l_v number;
+                begin
+                  select h.car_type_id into l_v
+                    from ai_helpers h
+                   where h.user_id = ai_login_util.current_user_id;
+                  return l_v;
+                exception
+                  when no_data_found then return null;
+                end;
+                ```
+        }
+    )
+
+    pageItem P25_PHOTO (
+        type: fileUpload
+        label {
+            label: Profile photo
+        }
+        layout {
+            sequence: 40
+            region: @onboarding
+            slot: regionBody
+        }
+        storage {
+            type: appTempFiles
+            fileTypes: .png,.jpg,.jpeg
+        }
+    )
+
+    pageItem P25_SEGMENTS (
+        type: selectMany
+        label {
+            label: Road segments I cover
+        }
+        lov {
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select s1.store_name || ' -> ' || s2.store_name as d,
+                       least(r.from_store_id, r.to_store_id) || '-' ||
+                       greatest(r.from_store_id, r.to_store_id) as r
+                  from (select distinct from_store_id, to_store_id
+                          from ai_helper_routes) r
+                  join stores s1 on s1.store_id = r.from_store_id
+                  join stores s2 on s2.store_id = r.to_store_id
+                 order by 1
+                ```
+        }
+        layout {
+            sequence: 45
+            region: @onboarding
+            slot: regionBody
+        }
+        source {
+            type: functionBody
+            language: plsql
+            plsqlFunctionBody:
+                ```plsql
+                declare
+                  l_v varchar2(4000);
+                begin
+                  select listagg(least(from_store_id, to_store_id) || '-' ||
+                                 greatest(from_store_id, to_store_id), ':')
+                    into l_v
+                    from ai_helper_routes
+                   where helper_id = (select id from ai_helpers
+                                       where user_id = ai_login_util.current_user_id);
+                  return l_v;
+                exception
+                  when no_data_found then return null;
+                end;
+                ```
+        }
+    )
+
+    region upgrade-requests (
+        name: Vehicle upgrade requests
+        type: dynamicContent
+        source {
+            language: plsql
+            plsqlFunctionBody:
+                ```plsql
+                declare
+                  l_html varchar2(32767) := '';
+                begin
+                  for r in (
+                    select u.required_trunk_cm, u.leg_label, u.created_at,
+                           h.trunk_size_cm as has_cm
+                      from ai_helper_upgrades u
+                      join ai_helpers h on h.id = u.helper_id
+                     where h.user_id = ai_login_util.current_user_id
+                       and u.status = 'PENDING'
+                     order by u.created_at desc
+                  ) loop
+                    l_html := l_html
+                      || '<div style="margin:8px 0;padding:10px 14px;border-radius:6px;background-color:#fff8e6;border:1px solid #f0d9a8;color:#8a5a00;font-size:13px;line-height:1.6;">'
+                      || '<strong>Vehicle upgrade requested.</strong> The leg <em>'
+                      || apex_escape.html(r.leg_label) || '</em> needs a trunk of at least '
+                      || r.required_trunk_cm || '&nbsp;cm (your current car has ' || r.has_cm
+                      || '&nbsp;cm). Pick a bigger vehicle above and save - the request closes itself once the car fits.</div>';
+                  end loop;
+                  if l_html is null then
+                    return null;
+                  end if;
+                  return l_html;
+                end;
+                ```
+        }
+        layout {
+            sequence: 15
+            slot: body
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button save (
+        buttonName: SAVE
+        label: Complete verification
+        layout {
+            sequence: 50
+            region: @onboarding
+            slot: regionBody
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+        }
+    )
+
+    button cancel (
+        buttonName: CANCEL
+        label: Cancel registration
+        layout {
+            sequence: 60
+            region: @onboarding
+            slot: regionBody
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+        }
+    )
+
+    branch verified-home (
+        name: Verified - go home
+        execution {
+            sequence: 40
+            point: afterProcessing
+        }
+        behavior {
+            target: {
+                page: 1
+                clearCache: 1
+            }
+        }
+        serverSideCondition {
+            whenButtonPressed: @save
+        }
+    )
+
+    process start-registration (
+        name: Start registration
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                -- opening this page starts the registration: the helper row
+                -- exists from this moment (unverified), and the app-level
+                -- gate keeps the user here until the profile is complete
+                insert into ai_helpers (helper_name, vehicle_type, trunk_size_cm, verified, user_id, registered_date)
+                select trim(u.first_name || ' ' || u.last_name), 'not specified', 0, false, u.id, sysdate
+                  from lib_users u
+                 where u.id = ai_login_util.current_user_id
+                   and not exists (select 1 from ai_helpers h where h.user_id = u.id);
+                ```
+        }
+        execution {
+            sequence: 10
+            point: beforeHeader
+        }
+        advanced {
+            executionMappingIdentifier: 3070275942829201
+        }
+    )
+
+    process save-and-verify (
+        name: Save and verify
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                  l_uid number := ai_login_util.current_user_id;
+                  l_hid number;
+                  l_trunk number;
+                  l_has_photo number;
+                  l_uploads number;
+                begin
+                  select id into l_hid from ai_helpers where user_id = l_uid;
+
+                  select count(*) into l_has_photo
+                    from ai_helpers
+                   where id = l_hid and photo_blob is not null;
+
+                  select count(*) into l_uploads
+                    from apex_application_temp_files
+                   where name = :P25_PHOTO;
+
+                  if l_has_photo = 0 and l_uploads = 0 then
+                    apex_error.add_error(
+                      p_message        => 'A profile photo is required to verify your helper account.',
+                      p_display_location => apex_error.c_inline_in_notification);
+                    return;
+                  end if;
+
+                  select trunk_size_cm into l_trunk
+                    from ai_car_types
+                   where id = to_number(:P25_CAR_TYPE_ID);
+
+                  update ai_helpers
+                     set helper_name = trim(:P25_NAME),
+                         phone = trim(:P25_PHONE),
+                         car_type_id = to_number(:P25_CAR_TYPE_ID),
+                         vehicle_type = (select car_type from ai_car_types
+                                          where id = to_number(:P25_CAR_TYPE_ID)),
+                         trunk_size_cm = l_trunk,
+                         verified = true
+                   where id = l_hid;
+
+                  -- copy the fresh upload from the temp-files table, if any
+                  declare
+                    l_blob blob;
+                    l_mime varchar2(100);
+                  begin
+                    select blob_content, mime_type
+                      into l_blob, l_mime
+                      from apex_application_temp_files
+                     where name = :P25_PHOTO
+                       and rownum = 1;
+                    update ai_helpers
+                       set photo_blob = l_blob, photo_mime = l_mime
+                     where id = l_hid;
+                  exception
+                    when no_data_found then null;
+                  end;
+
+                  -- sync my road segments with the shuttle selection
+                  declare
+                    l_pairs apex_t_varchar2 := apex_string.split(:P25_SEGMENTS, ':');
+                    l_one   apex_t_varchar2;
+                    l_f     number;
+                    l_t     number;
+                  begin
+                    delete from ai_helper_routes
+                     where helper_id = l_hid
+                       and least(from_store_id, to_store_id) || '-' ||
+                           greatest(from_store_id, to_store_id)
+                           not in (select column_value from table(l_pairs));
+                    for i in 1 .. l_pairs.count loop
+                      if l_pairs(i) is not null then
+                        l_one := apex_string.split(l_pairs(i), '-');
+                        l_f := to_number(l_one(1));
+                        l_t := to_number(l_one(2));
+                        insert into ai_helper_routes (helper_id, from_store_id, to_store_id)
+                        select l_hid, l_f, l_t
+                          from dual
+                         where not exists (
+                           select 1 from ai_helper_routes
+                            where helper_id = l_hid
+                              and least(from_store_id, to_store_id) = least(l_f, l_t)
+                              and greatest(from_store_id, to_store_id) = greatest(l_f, l_t));
+                      end if;
+                    end loop;
+                  end;
+
+                  -- the new car may cover upgrades requested by earlier plans
+                  update ai_helper_upgrades
+                     set status = 'DONE', resolved_at = sysdate
+                   where helper_id = l_hid
+                     and status = 'PENDING'
+                     and required_trunk_cm <= l_trunk;
+
+                  apex_util.set_session_state('P25_PHOTO', null, p_commit => false);
+                end;
+                ```
+        }
+        execution {
+            sequence: 20
+            point: afterSubmit
+        }
+        serverSideCondition {
+            whenButtonPressed: @save
+        }
+        advanced {
+            executionMappingIdentifier: 3070275942829202
+        }
+    )
+
+    process cancel-registration (
+        name: Cancel registration
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                -- give up the helper registration: drop the unverified row
+                -- and the app gate releases the user again
+                delete from ai_helpers
+                 where user_id = ai_login_util.current_user_id
+                   and verified = false;
+                apex_util.redirect_url(apex_page.get_url(p_page => 1, p_clear_cache => '25'));
+                ```
+        }
+        execution {
+            sequence: 30
+            point: afterSubmit
+        }
+        serverSideCondition {
+            whenButtonPressed: @cancel
+        }
+        advanced {
+            executionMappingIdentifier: 3070275942829203
+        }
+    )
+
+)
