@@ -125,7 +125,6 @@ page 9996 (
 
                   select id into l_user_id from lib_users
                    where email_address = lower(l_subject);
-
                   if not lib_mfa_pkg.validate_recovery_code(l_user_id, upper(trim(:P9996_CODE))) then
                     apex_error.add_error(
                       p_message        => 'Invalid or already used recovery code.',
@@ -133,19 +132,23 @@ page 9996 (
                     return;
                   end if;
 
-                  -- decide by authentication state, not the flow-mode item: in
-                  -- step-up the password already signed the user in (APP_USER is
-                  -- the subject); in passwordless the session is still public
                   if lower(nvl(v('APP_USER'), 'nobody')) = lower(l_subject) then
+                    -- step-up: the password already signed the user in; the code
+                    -- lifts the session-level MFA requirement
                     ai_login_util.mark_session_verified;
                     apex_util.redirect_url(apex_page.get_url(p_page => 1));
                   else
-                    -- the recovery code is the credential; the challenge scheme
-                    -- accepts it via ai_login_util.validate_any_mfa (idempotent
-                    -- for APEX's repeated authenticate calls)
-                    apex_authentication.login(
-                      p_username => l_subject,
-                      p_password => upper(trim(:P9996_CODE)));
+                    -- passwordless: the code proves identity. a direct
+                    -- apex_authentication.login with the code under the switched
+                    -- challenge scheme fails APEX-internal post-authenticate
+                    -- checks here, so mark the session MFA-verified and use the
+                    -- password as the login credential (the code replaces the
+                    -- TOTP, the password completes the APEX sign-in)
+                    apex_util.set_session_state('G_USER_ID', to_char(l_user_id));
+                    ai_login_util.mark_session_verified;
+                    apex_util.set_session_state('G_LOGIN_USER', l_subject);
+                    apex_util.set_session_state('G_LOGIN_MODE', 'standard');
+                    apex_util.redirect_url(apex_page.get_url(p_page => 9998, p_clear_cache => '9998'));
                   end if;
                 end;
                 ```
