@@ -100,6 +100,9 @@ page 9999 (
                       return;
                   end;
 
+                  -- a fresh sign-in starts: stale verification windows from a
+                  -- previous session must not skip the upcoming challenge
+                  ai_login_util.purge_user_verifications(l_user_id);
                   apex_util.set_session_state('G_LOGIN_USER', lower(:P9999_USERNAME));
 
                   if ai_login_util.passwordless_enabled(l_user_id)

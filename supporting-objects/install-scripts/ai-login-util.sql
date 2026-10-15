@@ -40,6 +40,13 @@ create or replace package ai_login_util as
   procedure mark_session_verified;
   function session_verified return boolean;
 
+  -- clears the user's recent verification rows when a NEW sign-in starts:
+  -- an explicit logout followed by a fresh login must always ask for 2FA
+  -- again, instead of riding on the previous 5-minute window. The window
+  -- still protects the verify -> session-rotation -> first-page seconds.
+  -- Autonomous: the login flow's rollback must not resurrect old rows.
+  procedure purge_user_verifications(p_user_id in number);
+
   -- the account the MFA challenge should validate against: the pending
   -- passwordless user, or the already signed-in step-up user
   function mfa_subject return varchar2;
@@ -227,6 +234,13 @@ create or replace package body ai_login_util as
     values (l_uid, systimestamp);
     commit;
   end mark_session_verified;
+
+  procedure purge_user_verifications(p_user_id in number) is
+    pragma autonomous_transaction;
+  begin
+    delete from ai_mfa_verifications where user_id = p_user_id;
+    commit;
+  end purge_user_verifications;
 
   function session_verified return boolean is
     l_n number;
