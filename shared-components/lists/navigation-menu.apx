@@ -166,6 +166,36 @@ list navigation-menu (
         }
     )
 
+    entry my-transports (
+        label: My Transports
+        icon {
+            imageIconCssClasses: fa-truck
+        }
+        layout {
+            sequence: 78
+        }
+        link {
+            target: {
+                page: 28
+            }
+        }
+    )
+
+    entry dispatch-admin (
+        label: Dispatch Admin
+        icon {
+            imageIconCssClasses: fa-clipboard
+        }
+        layout {
+            sequence: 79
+        }
+        link {
+            target: {
+                page: 27
+            }
+        }
+    )
+
     entry home (
         label: Home
         icon {

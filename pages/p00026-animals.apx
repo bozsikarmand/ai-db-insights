@@ -184,6 +184,141 @@ page 26 (
         }
     )
 
+    pageItem P26_CONDITION (
+        type: textField
+        label {
+            label: Condition description
+        }
+        layout {
+            sequence: 60
+            region: @register
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+        validation {
+            maxLength: 2000
+            valueRequired: true
+        }
+    )
+
+    pageItem P26_ADDRESS (
+        type: textField
+        label {
+            label: Address / location notes
+        }
+        layout {
+            sequence: 70
+            region: @register
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+        validation {
+            maxLength: 400
+        }
+    )
+
+    pageItem P26_REPORTER (
+        type: textField
+        label {
+            label: Reporter name
+        }
+        layout {
+            sequence: 80
+            region: @register
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+        validation {
+            maxLength: 200
+        }
+        source {
+            type: functionBody
+            language: plsql
+            plsqlFunctionBody:
+                ```plsql
+                declare
+                  l_v varchar2(200);
+                begin
+                  select nvl(h.helper_name, trim(u.first_name || ' ' || u.last_name))
+                    into l_v
+                    from lib_users u
+                    left join ai_helpers h on h.user_id = u.id
+                   where u.id = ai_login_util.current_user_id;
+                  return l_v;
+                exception
+                  when no_data_found then return null;
+                end;
+                ```
+        }
+    )
+
+    pageItem P26_PHONE (
+        type: textField
+        label {
+            label: Reporter phone
+        }
+        layout {
+            sequence: 85
+            region: @register
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+        validation {
+            maxLength: 40
+        }
+        source {
+            type: functionBody
+            language: plsql
+            plsqlFunctionBody:
+                ```plsql
+                declare
+                  l_v varchar2(40);
+                begin
+                  select h.phone into l_v
+                    from ai_helpers h
+                   where h.user_id = ai_login_util.current_user_id;
+                  return l_v;
+                exception
+                  when no_data_found then return null;
+                end;
+                ```
+        }
+    )
+
+    pageItem P26_PHOTOS (
+        type: fileUpload
+        label {
+            label: Photos (multiple allowed)
+        }
+        layout {
+            sequence: 90
+            region: @register
+            slot: regionBody
+        }
+        storage {
+            type: appTempFiles
+            allowMultipleFiles: true
+            fileTypes: .png,.jpg,.jpeg
+        }
+    )
+
+    pageItem P26_NEW_ID (
+        type: hidden
+        layout {
+            sequence: 5
+            region: @register
+            slot: regionBody
+        }
+    )
+
     button save (
         buttonName: SAVE
         label: Register animal
@@ -208,10 +343,24 @@ page 26 (
         source {
             plsqlCode:
                 ```plsql
-                insert into ai_animals (name, species, size_code, from_store_id, to_store_id, status, created_by)
+                insert into ai_animals (name, species, size_code, from_store_id, to_store_id,
+                                        status, created_by, condition_description,
+                                        address, reporter_name, reporter_phone)
                 values (trim(:P26_NAME), trim(:P26_SPECIES), :P26_SIZE,
                         to_number(:P26_FROM), to_number(:P26_TO),
-                        'WAITING', ai_login_util.current_user_id);
+                        'WAITING', ai_login_util.current_user_id, trim(:P26_CONDITION),
+                        trim(:P26_ADDRESS), trim(:P26_REPORTER), trim(:P26_PHONE))
+                returning id into :P26_NEW_ID;
+
+                -- copy every uploaded photo into the child table
+                for f in (select name from apex_application_temp_files
+                           where name in (select column_value
+                                            from table(apex_string.split(:P26_PHOTOS, ':')))) loop
+                  insert into ai_animal_photos (animal_id, photo_blob, photo_mime)
+                  select :P26_NEW_ID, blob_content, mime_type
+                    from apex_application_temp_files
+                   where name = f.name and rownum = 1;
+                end loop;
                 ```
         }
         execution {

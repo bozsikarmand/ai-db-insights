@@ -1,0 +1,248 @@
+page 27 (
+    name: Dispatch Admin
+    alias: DISPATCH-ADMIN
+    title: &APP_TITLE. - Dispatch Admin
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
+    security {
+        authentication: required
+        pageAccessProtection: unrestricted
+    }
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+
+    region back-buttons (
+        name: Back
+        type: staticContent
+        layout {
+            sequence: 5
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button back (
+        buttonName: BACK
+        label: Back
+        layout {
+            sequence: 10
+            region: @back-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: [
+                #DEFAULT#
+                t-Button--iconLeft
+            ]
+            icon: fa-chevron-left
+        }
+        behavior {
+            action: redirectThisApp
+            target: {
+                page: 1
+            }
+        }
+    )
+
+    region pending-helpers (
+        name: Helper approvals
+        title: Helper accounts waiting for approval
+        type: dynamicContent
+        source {
+            language: plsql
+            plsqlFunctionBody:
+                ```plsql
+                declare
+                  l_html varchar2(32767) := '';
+                  l_admin number;
+                begin
+                  select count(*) into l_admin
+                    from lib_user_roles ur
+                    join lib_roles r on r.id = ur.role_id
+                   where ur.user_id = ai_login_util.current_user_id
+                     and r.name = 'admin';
+                  if l_admin = 0 then
+                    return '<div style="margin:8px 0;padding:12px 16px;border-radius:6px;background:#fff0f0;border:1px solid #f5c6c6;color:#a11212;font-size:13px;">'
+                      || 'Dispatch admin pages are restricted to users with the <strong>admin</strong> role.</div>';
+                  end if;
+                  for h in (
+                    select h.id, h.helper_name, h.phone, h.trunk_size_cm, h.vehicle_type,
+                           h.registered_date, u.email_address,
+                           case when h.photo_blob is not null then 'Y' end has_photo
+                      from ai_helpers h
+                      join lib_users u on u.id = h.user_id
+                     where h.verified = true and h.approved = false
+                     order by h.registered_date
+                  ) loop
+                    l_html := l_html
+                      || '<div style="display:flex;align-items:center;gap:14px;margin:8px 0;padding:10px 14px;border-radius:6px;background:#fff8e6;border:1px solid #f0d9a8;font-size:13px;">'
+                      || '<div style="flex:1;"><strong>' || apex_escape.html(h.helper_name) || '</strong> ('
+                      || apex_escape.html(h.email_address) || ')<br>'
+                      || apex_escape.html(h.phone) || ' &middot; '
+                      || apex_escape.html(h.vehicle_type) || ' (' || h.trunk_size_cm || ' cm)'
+                      || ' &middot; registered ' || to_char(h.registered_date, 'yyyy-mm-dd')
+                      || case when h.has_photo = 'Y' then ' &middot; photo on file' end
+                      || '</div>'
+                      || '<button class="t-Button t-Button--hot js-approve" data-id="' || h.id || '">Approve</button>'
+                      || '<button class="t-Button js-reject" data-id="' || h.id || '">Reject</button>'
+                      || '</div>';
+                  end loop;
+                  if l_html is null then
+                    return '<div style="margin:8px 0;padding:12px 16px;border-radius:6px;background:#f0f7ee;border:1px solid #c8e0bd;color:#2c5e1e;font-size:13px;">'
+                      || 'No helper is waiting for approval.</div>';
+                  end if;
+                  return l_html;
+                end;
+                ```
+        }
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            htmlDomId: pending-helpers
+        }
+    )
+
+    process helpers-admin-cb (
+        name: HELPERS_ADMIN_CB
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                  l_id   number := to_number(apex_application.g_x01);
+                  l_act  varchar2(20) := apex_application.g_x02;
+                  l_name varchar2(200);
+                  l_mail varchar2(400);
+                begin
+                  select h.helper_name, u.email_address
+                    into l_name, l_mail
+                    from ai_helpers h
+                    join lib_users u on u.id = h.user_id
+                   where h.id = l_id;
+
+                  if l_act = 'approve' then
+                    update ai_helpers set approved = true where id = l_id;
+                    lib_email_pkg.send_system_email(
+                      p_system_key => 'HELPER_APPROVED',
+                      p_recipient  => l_mail,
+                      p_variables  => json_object('helper_name' value l_name),
+                      p_locale     => 'en', p_tenant_id => null);
+                  elsif l_act = 'reject' then
+                    update ai_helpers set approved = false where id = l_id;
+                    lib_email_pkg.send_system_email(
+                      p_system_key => 'HELPER_REJECTED',
+                      p_recipient  => l_mail,
+                      p_variables  => json_object('helper_name' value l_name),
+                      p_locale     => 'en', p_tenant_id => null);
+                  else
+                    raise_application_error(-20101, 'unknown action');
+                  end if;
+
+                  apex_json.open_object;
+                  apex_json.write('ok', 'Y');
+                  apex_json.write('action', l_act);
+                  apex_json.close_object;
+                exception
+                  when others then
+                    apex_json.open_object;
+                    apex_json.write('error', substr(sqlerrm, 1, 200));
+                    apex_json.close_object;
+                end;
+                ```
+        }
+        execution {
+            sequence: 20
+            point: ajaxCallback
+        }
+        advanced {
+            executionMappingIdentifier: 3070275942829220
+        }
+    )
+
+    region animals-admin (
+        name: All animal reports
+        title: Animal reports (admin overview)
+        type: interactiveReport
+        layout {
+            sequence: 20
+            slot: body
+        }
+        appearance {
+            template: @/interactive-report
+            templateOptions: #DEFAULT#
+        }
+        source {
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select a.id, a.name, a.species, a.size_code as size,
+                       a.condition_description, a.address,
+                       a.reporter_name, a.reporter_phone, a.status,
+                       s1.store_name as pickup_at, s2.store_name as deliver_to,
+                       (select count(*) from ai_animal_photos p where p.animal_id = a.id) as photos,
+                       to_char(a.created_at, 'yyyy-mm-dd hh24:mi') as reported
+                  from ai_animals a
+                  join stores s1 on s1.store_id = a.from_store_id
+                  join stores s2 on s2.store_id = a.to_store_id
+                 order by a.created_at desc
+                ```
+        }
+        pagination {
+            type: rowRangesXToY
+        }
+        serverSideCondition {
+            type: functionBody
+            plsqlFunctionBody:
+                ```plsql
+                declare
+                  l_n number;
+                begin
+                  select count(*) into l_n from lib_user_roles ur
+                    join lib_roles r on r.id = ur.role_id
+                   where ur.user_id = ai_login_util.current_user_id
+                     and r.name = 'admin';
+                  return l_n > 0;
+                end;
+                ```
+        }
+    )
+
+    javaScript {
+        executeWhenPageLoads: ```javascript
+// delegated clicks for the approval buttons (dynamic content refreshes)
+apex.jQuery(document).on("click", ".js-approve, .js-reject", function() {
+    var id = apex.jQuery(this).attr("data-id");
+    var act = apex.jQuery(this).hasClass("js-approve") ? "approve" : "reject";
+    apex.server.process("HELPERS_ADMIN_CB", { x01: id, x02: act }, {
+        dataType: "json",
+        success: function(data) {
+            if (data && data.error) {
+                apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
+                return;
+            }
+            apex.message.showPageSuccess("Helper " + data.action + " - email sent.");
+            var r = apex.region("pending-helpers"); if (r) { r.refresh(); }
+        },
+        error: function(jqXHR, textStatus) {
+            apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
+        }
+    });
+});
+```
+    }
+
+)

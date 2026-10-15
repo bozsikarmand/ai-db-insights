@@ -1,0 +1,286 @@
+page 28 (
+    name: My Transports
+    alias: MY-TRANSPORTS
+    title: &APP_TITLE. - My Transports
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
+    security {
+        authentication: required
+        pageAccessProtection: unrestricted
+    }
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+
+    javaScript {
+        executeWhenPageLoads: ```javascript
+// delegated action buttons inside the transport list (dynamic content)
+apex.jQuery(document).on("click", ".js-tact", function() {
+    var id = apex.jQuery(this).attr("data-id");
+    var act = apex.jQuery(this).attr("data-act");
+    var notes = null;
+    if (act === "notes") {
+        notes = window.prompt("Note for this transport task:");
+        if (notes === null) { return; }
+    } else if (act === "cancel") {
+        if (!window.confirm("Cancel this transport task?")) { return; }
+    }
+    apex.server.process("TRANSPORT_ACT_CB", { x01: id, x02: act, x03: notes }, {
+        dataType: "json",
+        success: function(data) {
+            if (data && data.error) {
+                apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
+                return;
+            }
+            apex.message.showPageSuccess("Transport task " + data.status + ".");
+            var r = apex.region("my-transports"); if (r) { r.refresh(); }
+        },
+        error: function(jqXHR, textStatus) {
+            apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
+        }
+    });
+});
+// near-real-time refresh while the page is open
+window.setInterval(function() {
+    var r = apex.region("my-transports");
+    if (r && !apex.jQuery("body").hasClass("js-dialogOpen")) { r.refresh(); }
+}, 15000);
+```
+    }
+
+    region back-buttons (
+        name: Back
+        type: staticContent
+        layout {
+            sequence: 5
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button back (
+        buttonName: BACK
+        label: Back
+        layout {
+            sequence: 10
+            region: @back-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: [
+                #DEFAULT#
+                t-Button--iconLeft
+            ]
+            icon: fa-chevron-left
+        }
+        behavior {
+            action: redirectThisApp
+            target: {
+                page: 1
+            }
+        }
+    )
+
+    region my-transports (
+        name: My transport tasks
+        title: My transport tasks (auto-refreshes every 15 seconds)
+        type: dynamicContent
+        source {
+            language: plsql
+            plsqlFunctionBody:
+                ```plsql
+                declare
+                  l_html varchar2(32767) := '';
+                  l_hid number;
+                begin
+                  select id into l_hid from ai_helpers
+                   where user_id = ai_login_util.current_user_id;
+                  for t in (
+                    select t.id, t.run_id, t.segment_order, t.status, t.distance_km, t.notes,
+                           a.name as animal, a.species,
+                           f.store_name as from_name, tt.store_name as to_name,
+                           to_char(t.created_at, 'yyyy-mm-dd hh24:mi') as created
+                      from ai_transports t
+                      join ai_animals a on a.id = t.animal_id
+                      join stores f on f.store_id = t.from_store_id
+                      join stores tt on tt.store_id = t.to_store_id
+                     where t.helper_id = l_hid
+                     order by case t.status
+                                when 'PENDING'   then 0
+                                when 'ACCEPTED'  then 1
+                                when 'DEPARTED'  then 2
+                                when 'PICKED_UP' then 3
+                                else 4 end,
+                              t.run_id desc, t.segment_order
+                  ) loop
+                    l_html := l_html
+                      || '<div style="display:flex;align-items:center;gap:14px;margin:8px 0;padding:10px 14px;border-radius:6px;background:#f7f9fc;border:1px solid #dde7f2;font-size:13px;">'
+                      || '<div style="flex:1;"><strong>' || apex_escape.html(t.animal) || '</strong> ('
+                      || apex_escape.html(t.species) || ') '
+                      || apex_escape.html(t.from_name) || ' -> ' || apex_escape.html(t.to_name)
+                      || ' &middot; ' || t.distance_km || ' km &middot; run #' || t.run_id
+                      || ' &middot; segment ' || t.segment_order
+                      || '<br><span style="color:#666;">' || t.status
+                      || ' &middot; ' || t.created || '</span>'
+                      || case when t.notes is not null then
+                           '<br><span style="color:#8a5a00;">Note: ' || apex_escape.html(t.notes) || '</span>' end
+                      || '</div><div>'
+                      || case t.status
+                           when 'PENDING' then
+                             '<button class="t-Button t-Button--hot js-tact" data-id="' || t.id || '" data-act="accept">Accept</button>'
+                             || ' <button class="t-Button js-tact" data-id="' || t.id || '" data-act="cancel">Decline</button>'
+                           when 'ACCEPTED' then
+                             '<button class="t-Button t-Button--hot js-tact" data-id="' || t.id || '" data-act="depart">Depart</button>'
+                             || ' <button class="t-Button js-tact" data-id="' || t.id || '" data-act="cancel">Cancel</button>'
+                           when 'DEPARTED' then
+                             '<button class="t-Button t-Button--hot js-tact" data-id="' || t.id || '" data-act="pickup">Picked up</button>'
+                           when 'PICKED_UP' then
+                             '<button class="t-Button t-Button--hot js-tact" data-id="' || t.id || '" data-act="deliver">Delivered</button>'
+                         end
+                      || ' <button class="t-Button js-tact" data-id="' || t.id || '" data-act="notes">Note</button>'
+                      || '</div></div>';
+                  end loop;
+                  if l_html is null then
+                    return '<div style="margin:8px 0;padding:12px 16px;border-radius:6px;background:#f7f7f7;border:1px dashed #ccc;color:#666;font-size:13px;">'
+                      || 'No transport tasks assigned to you yet. Tasks appear here when a planner assigns a leg of a route to your helper account - register under <em>Helper Registration</em> first.</div>';
+                  end if;
+                  return l_html;
+                exception
+                  when no_data_found then
+                    return '<div style="margin:8px 0;padding:12px 16px;border-radius:6px;background:#f7f7f7;border:1px dashed #ccc;color:#666;font-size:13px;">'
+                      || 'You are not registered as a helper yet - open <em>Helper Registration</em> to join the transport network.</div>';
+                end;
+                ```
+        }
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            htmlDomId: my-transports
+        }
+    )
+
+    process transport-act-cb (
+        name: TRANSPORT_ACT_CB
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                  l_id    number := to_number(apex_application.g_x01);
+                  l_act   varchar2(20) := apex_application.g_x02;
+                  l_notes varchar2(2000) := apex_application.g_x03;
+                  t       ai_transports%rowtype;
+                  l_new   varchar2(20);
+                begin
+                  select * into t from ai_transports where id = l_id;
+
+                  l_new := case
+                             when l_act = 'accept'  and t.status = 'PENDING'   then 'ACCEPTED'
+                             when l_act = 'depart'  and t.status = 'ACCEPTED'  then 'DEPARTED'
+                             when l_act = 'pickup'  and t.status = 'DEPARTED'  then 'PICKED_UP'
+                             when l_act = 'deliver' and t.status = 'PICKED_UP' then 'DELIVERED'
+                             when l_act = 'cancel'  and t.status in ('PENDING','ACCEPTED') then 'CANCELLED'
+                           end;
+                  if l_new is null then
+                    if l_act = 'notes' then
+                      update ai_transports
+                         set notes = case when notes is null then l_notes
+                                          else notes || chr(10) || l_notes end,
+                             updated_at = sysdate
+                       where id = l_id;
+                      apex_json.open_object; apex_json.write('ok', 'Y');
+                      apex_json.write('status', t.status); apex_json.close_object;
+                      return;
+                    end if;
+                    apex_json.open_object;
+                    apex_json.write('error', 'Invalid transition ' || t.status || ' + ' || l_act);
+                    apex_json.close_object;
+                    return;
+                  end if;
+
+                  update ai_transports
+                     set status = l_new,
+                         accepted_at  = case when l_new = 'ACCEPTED' then sysdate else accepted_at end,
+                         completed_at = case when l_new in ('DELIVERED','CANCELLED') then sysdate else completed_at end,
+                         updated_at   = sysdate
+                   where id = l_id;
+
+                  -- animal bookkeeping: delivered when every leg of its run
+                  -- is delivered; back to WAITING when nothing active remains
+                  declare
+                    l_open number;
+                  begin
+                    select count(*) into l_open from ai_transports
+                     where animal_id = t.animal_id
+                       and status in ('PENDING','ACCEPTED','DEPARTED','PICKED_UP');
+                    update ai_animals
+                       set status = case when l_new = 'DELIVERED' and l_open = 0 then 'DELIVERED'
+                                         when l_open = 0 then 'WAITING'
+                                         else status end
+                     where id = t.animal_id;
+                  end;
+
+                  -- notify the reporter on final outcomes
+                  if l_new in ('DELIVERED','CANCELLED') then
+                    declare
+                      l_mail  varchar2(400);
+                      l_an    ai_animals%rowtype;
+                      l_from  varchar2(200);
+                      l_to    varchar2(200);
+                    begin
+                      select * into l_an from ai_animals where id = t.animal_id;
+                      select u.email_address into l_mail
+                        from lib_users u where u.id = l_an.created_by;
+                      select store_name into l_from from stores where store_id = t.from_store_id;
+                      select store_name into l_to from stores where store_id = t.to_store_id;
+                      if l_mail is not null then
+                        lib_email_pkg.send_system_email(
+                          p_system_key => 'TRANSPORT_STATUS',
+                          p_recipient  => l_mail,
+                          p_variables  => json_object(
+                                            'animal' value l_an.name,
+                                            'from_label' value l_from,
+                                            'to_label' value l_to,
+                                            'status' value l_new,
+                                            'notes' value coalesce(l_notes, '')),
+                          p_locale => 'en', p_tenant_id => null);
+                      end if;
+                    exception when others then null;
+                    end;
+                  end if;
+
+                  apex_json.open_object;
+                  apex_json.write('ok', 'Y');
+                  apex_json.write('status', l_new);
+                  apex_json.close_object;
+                exception
+                  when others then
+                    apex_json.open_object;
+                    apex_json.write('error', substr(sqlerrm, 1, 200));
+                    apex_json.close_object;
+                end;
+                ```
+        }
+        execution {
+            sequence: 20
+            point: ajaxCallback
+        }
+        advanced {
+            executionMappingIdentifier: 3070275942829221
+        }
+    )
+
+)

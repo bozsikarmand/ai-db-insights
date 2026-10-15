@@ -37,21 +37,21 @@ app AI-DB-INSIGHTS (
             plsqlCode:
                 ```plsql
                 declare
-                  l_unverified number;
+                  l_blocked number;
                 begin
-                  -- A registered helper with an incomplete profile may not
-                  -- use the app until self-verification (page 25) is done.
-                  -- Runs after the MFA guard; the onboarding page itself,
-                  -- the login flow and logout stay reachable.
+                  -- A registered helper may not use the app until the
+                  -- profile is complete (page 25 self-verification) AND the
+                  -- admin approved the account (page 27). The onboarding
+                  -- page, the login flow and logout stay reachable.
                   if lower(nvl(v('APP_USER'), 'nobody')) not in
                      ('nobody', 'anonymous', 'public', 'apex_public_user')
                      and ai_login_util.current_user_id is not null
                      and to_number(v('APP_PAGE_ID')) not in (25, 9996, 9997, 9998, 9999) then
-                    select count(*) into l_unverified
+                    select count(*) into l_blocked
                       from ai_helpers
                      where user_id = ai_login_util.current_user_id
-                       and verified = false;
-                    if l_unverified > 0 then
+                       and not (verified = true and approved = true);
+                    if l_blocked > 0 then
                       apex_util.redirect_url(apex_page.get_url(p_page => 25, p_clear_cache => '25'));
                     end if;
                   end if;

@@ -162,3 +162,21 @@ installScript ai-animals (
     }
 )
 
+installScript ai-vehicles-cages (
+    execution {
+        sequence: 22
+    }
+    script {
+        contentFile: ai-vehicles-cages.sql
+    }
+)
+
+installScript ai-transports-v2 (
+    execution {
+        sequence: 35
+    }
+    script {
+        contentFile: ai-transports-v2.sql
+    }
+)
+

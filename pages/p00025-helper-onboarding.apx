@@ -155,16 +155,17 @@ page 25 (
         }
     )
 
-    pageItem P25_CAR_TYPE_ID (
-        type: selectList
+    pageItem P25_VEHICLE_IDS (
+        type: checkboxGroup
         label {
-            label: Vehicle (trunk size from the catalog)
+            label: Vehicles I own (biggest becomes the primary)
         }
         lov {
             type: sqlQuery
             sqlQuery:
                 ```sql
-                select car_type || ' - ' || trunk_size_cm || ' cm trunk' as d,
+                select car_type || ' - ' || trunk_size_cm || ' cm / ' ||
+                       cargo_volume_liters || ' L' as d,
                        id as r
                   from ai_car_types
                  order by trunk_size_cm
@@ -175,11 +176,39 @@ page 25 (
             region: @onboarding
             slot: regionBody
         }
+        source {
+            type: functionBody
+            language: plsql
+            plsqlFunctionBody:
+                ```plsql
+                declare
+                  l_v varchar2(4000);
+                begin
+                  select listagg(car_type_id, ':') within group (order by car_type_id)
+                    into l_v
+                    from ai_helper_vehicles v
+                   where v.helper_id = (select id from ai_helpers
+                                         where user_id = ai_login_util.current_user_id);
+                  return l_v;
+                exception
+                  when no_data_found then return null;
+                end;
+                ```
+        }
+    )
+
+    pageItem P25_AVAILABLE (
+        type: switch
+        label {
+            label: Available for transports
+        }
+        layout {
+            sequence: 32
+            region: @onboarding
+            slot: regionBody
+        }
         appearance {
             template: @/optional-floating
-        }
-        validation {
-            valueRequired: true
         }
         source {
             type: functionBody
@@ -187,14 +216,14 @@ page 25 (
             plsqlFunctionBody:
                 ```plsql
                 declare
-                  l_v number;
+                  l_v varchar2(1);
                 begin
-                  select h.car_type_id into l_v
-                    from ai_helpers h
-                   where h.user_id = ai_login_util.current_user_id;
+                  select case when is_available then 'Y' else 'N' end into l_v
+                    from ai_helpers
+                   where user_id = ai_login_util.current_user_id;
                   return l_v;
                 exception
-                  when no_data_found then return null;
+                  when no_data_found then return 'Y';
                 end;
                 ```
         }
@@ -259,6 +288,81 @@ page 25 (
                   when no_data_found then return null;
                 end;
                 ```
+        }
+    )
+
+    region helper-status (
+        name: Status and capacity
+        type: dynamicContent
+        source {
+            language: plsql
+            plsqlFunctionBody:
+                ```plsql
+                declare
+                  h         ai_helpers%rowtype;
+                  l_photo   varchar2(16000);
+                  l_cap     varchar2(1000);
+                begin
+                  select * into h from ai_helpers x
+                   where x.user_id = ai_login_util.current_user_id;
+
+                  begin
+                    select '<br><img src="data:' || x.photo_mime || ';base64,'
+                           || apex_web_service.blob2clobbase64(dbms_lob.substr(x.photo_blob, 12000, 1))
+                           || '" style="max-width:120px;border-radius:8px;margin-top:6px;">'
+                      into l_photo
+                      from ai_helpers x
+                     where x.id = h.id and x.photo_blob is not null;
+                  exception
+                    when no_data_found then l_photo := null;
+                  end;
+
+                  begin
+                    select '<br><strong>Cage capacity (70% packing):</strong> '
+                           || listagg('up to ' || c.max_fit || ' ' || lower(c.size_name)
+                                      || '-cages for a ' || c.animal_type, ', ')
+                              within group (order by c.animal_type, c.size_name)
+                      into l_cap
+                      from (
+                        select ct2.animal_type, ct2.size_name,
+                               floor(max(ct.cargo_volume_liters) * 0.7 / max(ct2.volume_liters)) max_fit
+                          from ai_helper_vehicles v
+                          join ai_car_types ct on ct.id = v.car_type_id
+                          cross join ai_cage_types ct2
+                         where v.helper_id = h.id
+                         group by ct2.animal_type, ct2.size_name
+                      ) c;
+                  exception
+                    when no_data_found then l_cap := null;
+                  end;
+
+                  return case
+                           when h.verified = true and h.approved = false then
+                             '<div style="margin:8px 0;padding:10px 14px;border-radius:6px;background-color:#fff8e6;border:1px solid #f0d9a8;color:#8a5a00;font-size:13px;">'
+                             || '<strong>Profile complete.</strong> Your account waits for the dispatch admin''s approval - you can edit your data here in the meantime.</div>'
+                         end
+                    || '<div style="margin:8px 0;padding:10px 14px;border-radius:6px;background:#f7f7f7;border:1px solid #e2e2e2;font-size:13px;line-height:1.8;">'
+                    || '<strong>Primary vehicle:</strong> ' || apex_escape.html(h.vehicle_type)
+                    || ' (' || h.trunk_size_cm || ' cm trunk)'
+                    || '<br><strong>Availability:</strong> '
+                    || case when h.is_available then 'available'
+                            else 'NOT available - you are out of the planner network' end
+                    || case when h.verified = true and h.approved = true
+                            then '<br><strong>Account:</strong> verified and approved' end
+                    || nvl(l_photo, '') || nvl(l_cap, '')
+                    || '</div>';
+                exception
+                  when no_data_found then return null;
+                end;
+                ```
+        }
+        layout {
+            sequence: 14
+            slot: body
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
         }
     )
 
@@ -394,8 +498,23 @@ page 25 (
                   l_trunk number;
                   l_has_photo number;
                   l_uploads number;
+                  -- unchanged multi-selects and switches do not submit their
+                  -- value: fall back to what is stored
+                  l_vehs varchar2(4000);
+                  l_segs varchar2(4000);
+                  l_avail varchar2(1);
                 begin
+                  
                   select id into l_hid from ai_helpers where user_id = l_uid;
+                  
+
+                  l_vehs := nullif(:P25_VEHICLE_IDS, '');
+                  l_segs := nullif(:P25_SEGMENTS, '');
+                  l_avail := :P25_AVAILABLE;
+                  if l_avail is null then
+                    select case when is_available then 'Y' else 'N' end
+                      into l_avail from ai_helpers where id = l_hid;
+                  end if;
 
                   select count(*) into l_has_photo
                     from ai_helpers
@@ -412,20 +531,69 @@ page 25 (
                     return;
                   end if;
 
-                  select trunk_size_cm into l_trunk
-                    from ai_car_types
-                   where id = to_number(:P25_CAR_TYPE_ID);
+                  -- sync the vehicle fleet; the LARGEST vehicle is the
+                  -- primary and is mirrored onto the helper for the planner.
+                  -- unchanged multi-selects submit nothing - keep what is
+                  -- stored instead of wiping it
+                  if l_vehs is null then
+                    select listagg(car_type_id, ':') within group (order by car_type_id)
+                      into l_vehs from ai_helper_vehicles where helper_id = l_hid;
+                  end if;
+                  declare
+                    l_ids  apex_t_varchar2 := apex_string.split(l_vehs, ':');
+                    l_id   apex_t_varchar2;
+                    l_ct   number;
+                    l_tr2  number;
+                  begin
+                    delete from ai_helper_vehicles
+                     where helper_id = l_hid
+                       and car_type_id not in (select to_number(column_value)
+                                                 from table(l_ids));
+                    for i in 1 .. l_ids.count loop
+                      if l_ids(i) is not null then
+                        select count(*) into l_ct from ai_helper_vehicles
+                         where helper_id = l_hid
+                           and car_type_id = to_number(l_ids(i));
+                        if l_ct = 0 then
+                          insert into ai_helper_vehicles (helper_id, car_type_id)
+                          values (l_hid, to_number(l_ids(i)));
+                        end if;
+                      end if;
+                    end loop;
 
-                  update ai_helpers
-                     set helper_name = trim(:P25_NAME),
-                         phone = trim(:P25_PHONE),
-                         car_type_id = to_number(:P25_CAR_TYPE_ID),
-                         vehicle_type = (select car_type from ai_car_types
-                                          where id = to_number(:P25_CAR_TYPE_ID)),
-                         trunk_size_cm = l_trunk,
-                         verified = true
-                   where id = l_hid;
 
+                    select car_type_id into l_ct
+                      from (
+                        select v.car_type_id,
+                               row_number() over (order by ct.trunk_size_cm desc) rn
+                          from ai_helper_vehicles v
+                          join ai_car_types ct on ct.id = v.car_type_id
+                         where v.helper_id = l_hid)
+                     where rn = 1;
+
+                  if l_ct is null then
+                    apex_error.add_error(
+                      p_message        => 'Pick at least one vehicle - the fleet cannot be empty.',
+                      p_display_location => apex_error.c_inline_in_notification);
+                    return;
+                  end if;
+
+                    select trunk_size_cm into l_trunk
+                      from ai_car_types where id = l_ct;
+
+                    update ai_helpers
+                       set helper_name = trim(:P25_NAME),
+                           phone = trim(:P25_PHONE),
+                           car_type_id = l_ct,
+                           vehicle_type = (select car_type from ai_car_types
+                                            where id = l_ct),
+                           trunk_size_cm = l_trunk,
+                           is_available = (l_avail = 'Y'),
+                           verified = true
+                     where id = l_hid;
+                  end;
+
+                  
                   -- copy the fresh upload from the temp-files table, if any
                   declare
                     l_blob blob;
@@ -444,8 +612,13 @@ page 25 (
                   end;
 
                   -- sync my road segments with the shuttle selection
+                  if l_segs is null then
+                    select listagg(least(from_store_id, to_store_id) || '-' ||
+                                   greatest(from_store_id, to_store_id), ':')
+                      into l_segs from ai_helper_routes where helper_id = l_hid;
+                  end if;
                   declare
-                    l_pairs apex_t_varchar2 := apex_string.split(:P25_SEGMENTS, ':');
+                    l_pairs apex_t_varchar2 := apex_string.split(l_segs, ':');
                     l_one   apex_t_varchar2;
                     l_f     number;
                     l_t     number;
