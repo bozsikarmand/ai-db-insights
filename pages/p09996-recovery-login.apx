@@ -133,17 +133,19 @@ page 9996 (
                     return;
                   end if;
 
-                  if v('G_LOGIN_MODE') = 'passwordless' then
+                  -- decide by authentication state, not the flow-mode item: in
+                  -- step-up the password already signed the user in (APP_USER is
+                  -- the subject); in passwordless the session is still public
+                  if lower(nvl(v('APP_USER'), 'nobody')) = lower(l_subject) then
+                    ai_login_util.mark_session_verified;
+                    apex_util.redirect_url(apex_page.get_url(p_page => 1));
+                  else
                     -- the recovery code is the credential; the challenge scheme
-                    -- accepts it via ai_login_util.validate_any_mfa
+                    -- accepts it via ai_login_util.validate_any_mfa (idempotent
+                    -- for APEX's repeated authenticate calls)
                     apex_authentication.login(
                       p_username => l_subject,
                       p_password => upper(trim(:P9996_CODE)));
-                  else
-                    -- step-up: the password already signed the user in; the code
-                    -- lifts the session-level MFA requirement
-                    ai_login_util.mark_session_verified;
-                    apex_util.redirect_url(apex_page.get_url(p_page => 1));
                   end if;
                 end;
                 ```

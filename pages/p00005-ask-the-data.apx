@@ -11,6 +11,17 @@ page 5 (
         templateOptions: #DEFAULT#
     }
 
+    javaScript {
+        executeWhenPageLoads: ```javascript
+apex.jQuery("#sample-chips").on("click", ".sample-chip", function() {
+    var q = apex.jQuery(this).attr("data-q");
+    apex.item("P5_QUESTION").setValue(q);
+    var btn = apex.jQuery("#buttons button:contains('Ask')").first();
+    if (btn.length) { btn.trigger("click"); }
+});
+```
+    }
+
     region ai-answer (
         name: Answer
         title: Answer
@@ -131,6 +142,27 @@ page 5 (
         appearance {
             template: @/buttons-container
             templateOptions: #DEFAULT#
+        }
+    )
+
+    region sample-questions (
+        name: Sample questions
+        title: Try one of these
+        type: staticContent
+        layout {
+            sequence: 14
+            slot: body
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+        advanced {
+            excludeTitleFromTranslation: false
+            htmlDomId: sample-questions
+        }
+        source {
+            htmlCode: <div id="sample-chips" style="margin:4px 0 8px 0;"><span class="sample-chip" data-q="revenue of stores?" style="display:inline-block;margin:0 8px 8px 0;padding:6px 12px;background:#eef4fb;border:1px solid #b8d4f0;border-radius:14px;color:#0b3d66;font-size:13px;cursor:pointer;">revenue of stores?</span><span class="sample-chip" data-q="top 5 products by revenue" style="display:inline-block;margin:0 8px 8px 0;padding:6px 12px;background:#eef4fb;border:1px solid #b8d4f0;border-radius:14px;color:#0b3d66;font-size:13px;cursor:pointer;">top 5 products by revenue</span><span class="sample-chip" data-q="orders per month in 2024" style="display:inline-block;margin:0 8px 8px 0;padding:6px 12px;background:#eef4fb;border:1px solid #b8d4f0;border-radius:14px;color:#0b3d66;font-size:13px;cursor:pointer;">orders per month in 2024</span><span class="sample-chip" data-q="top 5 customers by total spend" style="display:inline-block;margin:0 8px 8px 0;padding:6px 12px;background:#eef4fb;border:1px solid #b8d4f0;border-radius:14px;color:#0b3d66;font-size:13px;cursor:pointer;">top 5 customers by total spend</span><span class="sample-chip" data-q="average order value by store" style="display:inline-block;margin:0 8px 8px 0;padding:6px 12px;background:#eef4fb;border:1px solid #b8d4f0;border-radius:14px;color:#0b3d66;font-size:13px;cursor:pointer;">average order value by store</span></div>
         }
     )
 

@@ -119,14 +119,43 @@ create or replace package body ai_login_util as
       return null;
   end validate_any_mfa;
 
+  procedure note_recovery_accepted(p_user_id in number, p_code in varchar2) is
+    pragma autonomous_transaction;
+  begin
+    insert into ai_recovery_accepted (user_id, code_hash, accepted_at)
+    values (p_user_id, standard_hash(p_code, 'SHA256'), systimestamp);
+    commit;
+  end note_recovery_accepted;
+
+  function recovery_recently_accepted(p_user_id in number, p_code in varchar2) return boolean is
+    l_n number;
+  begin
+    select count(*) into l_n
+      from ai_recovery_accepted
+     where user_id = p_user_id
+       and code_hash = standard_hash(p_code, 'SHA256')
+       and accepted_at > systimestamp - interval '2' minute;
+    return l_n > 0;
+  end recovery_recently_accepted;
+
   function authenticate_mfa_challenge(p_username in varchar2, p_password in varchar2) return boolean is
     l_uid number;
+    l_how varchar2(20);
   begin
     select id into l_uid
       from lib_users
      where email_address = lower(p_username)
        and is_mfa_active;
-    return validate_any_mfa(l_uid, p_password) is not null;
+    -- APEX can call authenticate multiple times per login; a single-use
+    -- recovery code must not fail the second invocation
+    if recovery_recently_accepted(l_uid, p_password) then
+      return true;
+    end if;
+    l_how := validate_any_mfa(l_uid, p_password);
+    if l_how = 'RECOVERY' then
+      note_recovery_accepted(l_uid, p_password);
+    end if;
+    return l_how is not null;
   exception
     when no_data_found then
       return false;
