@@ -48,6 +48,11 @@ create or replace package ai_login_util as
   -- (the step-up MFA challenge runs before the login completes)
   function current_user_id return number;
 
+  -- marks a recovery code as just accepted (2-minute window): the 9996 page
+  -- validates the single-use code itself, and the scheme's authenticate call
+  -- must replay this acceptance instead of re-validating the consumed code
+  procedure note_recovery_accepted(p_user_id in number, p_code in varchar2);
+
   -- validates a challenge entry against every enrolled factor:
   -- TOTP (authenticator), EMAIL short code, or a one-time recovery code.
   -- Returns 'TOTP' / 'EMAIL' / 'RECOVERY', or NULL when nothing matches.
