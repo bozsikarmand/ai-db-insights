@@ -399,7 +399,11 @@ window.checkMfaActive();
                                 || apex_escape.html(c.code) || '</code>';
                     end loop;
                     return '<div style="margin:8px 0 0 0;padding:12px 16px;border-radius:6px;background-color:#fff8e6;border:1px solid #f0d9a0;color:#8a5a00;font-size:13px;">'
-                      || '<strong>Store these one-time recovery codes safely.</strong> Each works once if your authenticator is unavailable.<br>'
+                      || '<strong>Store these one-time recovery codes safely.</strong> Each works once if your authenticator is unavailable. '
+                      || '<button type="button" class="t-Button t-Button--hot" style="margin-left:8px;" '
+                      || 'onclick="var t=Array.from(this.parentNode.querySelectorAll(''code'')).map(function(c){return c.textContent.trim();}).join(''\n'')+''\n'';'
+                      || 'if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){apex.message.showPageSuccess(''Recovery codes copied.'');});}'
+                      || 'else{var ta=document.createElement(''textarea'');ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand(''copy'');ta.remove();apex.message.showPageSuccess(''Recovery codes copied.'');}">Copy all codes</button><br>'
                       || l_html || '</div>';
                   elsif ai_login_util.user_has_mfa(v('APP_USER')) then
                     l_n := lib_mfa_pkg.get_active_recovery_count_current;
