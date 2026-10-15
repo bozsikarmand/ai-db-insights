@@ -268,7 +268,7 @@ apex.jQuery("#route-map").on("spatialmapclick", function(ev, data) {
                 ```plsql
                 declare
                   l_v varchar2(4000);
-                  l_html varchar2(4000) := '';
+                  l_html varchar2(32767) := '';
                 begin
                   l_v := v('P24_PLAN');
                   if l_v is null then
@@ -284,7 +284,7 @@ apex.jQuery("#route-map").on("spatialmapclick", function(ev, data) {
                         columns (from_name varchar2(200) path '$.from',
                                  to_name   varchar2(200) path '$.to',
                                  km        number path '$.km',
-                                 by        varchar2(400) path '$.by',
+                                 helper    varchar2(400) path '$.by',
                                  fits      varchar2(1) path '$.fits')) jt
                   ) loop
                     l_html := l_html
@@ -294,7 +294,7 @@ apex.jQuery("#route-map").on("spatialmapclick", function(ev, data) {
                       || case when l.fits = 'Y'
                               then '<td style="padding:5px 8px;border-bottom:1px solid #eee;">'
                               else '<td style="padding:5px 8px;border-bottom:1px solid #eee;background:#fff8e6;color:#8a5a00;">' end
-                      || apex_escape.html(l.by)
+                      || apex_escape.html(l.helper)
                       || case when l.fits = 'N' then ' - does not fit, upgrade needed' end
                       || '</td></tr>';
                   end loop;

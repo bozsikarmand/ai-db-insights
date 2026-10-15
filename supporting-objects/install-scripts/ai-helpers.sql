@@ -10,6 +10,9 @@ create table ai_helpers (
 );
 /
 
+-- child rows first (ai_helper_routes references ai_helpers)
+delete from ai_helper_routes;
+
 delete from ai_helpers;
 
 insert into ai_helpers (helper_name, vehicle_type, trunk_size_cm, verified) values
