@@ -135,3 +135,30 @@ installScript query-log-table (
     }
 )
 
+installScript ai-car-types (
+    execution {
+        sequence: 21
+    }
+    script {
+        contentFile: ai-car-types.sql
+    }
+)
+
+installScript ai-helper-upgrades (
+    execution {
+        sequence: 33
+    }
+    script {
+        contentFile: ai-helper-upgrades.sql
+    }
+)
+
+installScript ai-animals (
+    execution {
+        sequence: 34
+    }
+    script {
+        contentFile: ai-animals.sql
+    }
+)
+

@@ -1,0 +1,287 @@
+page 26 (
+    name: Animals
+    alias: ANIMALS
+    title: &APP_TITLE. - Animals
+    navigation {
+        cursorFocus: firstItemOnPage
+        warnOnUnsavedChanges: false
+    }
+    security {
+        authentication: required
+        pageAccessProtection: unrestricted
+    }
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+
+    region back-buttons (
+        name: Back
+        type: staticContent
+        layout {
+            sequence: 5
+            slot: body
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    button back (
+        buttonName: BACK
+        label: Back
+        layout {
+            sequence: 10
+            region: @back-buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: [
+                #DEFAULT#
+                t-Button--iconLeft
+            ]
+            icon: fa-chevron-left
+        }
+        behavior {
+            action: redirectThisApp
+            target: {
+                page: 1
+            }
+        }
+    )
+
+    region register (
+        name: Register an animal
+        type: staticContent
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        source {
+            htmlCode: Register an animal that needs transport. The route planner can then pick it and plan from where it is to where it must go.
+        }
+    )
+
+    pageItem P26_NAME (
+        type: textField
+        label {
+            label: Name
+        }
+        layout {
+            sequence: 10
+            region: @register
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+        validation {
+            maxLength: 200
+            valueRequired: true
+        }
+    )
+
+    pageItem P26_SPECIES (
+        type: textField
+        label {
+            label: Species
+        }
+        layout {
+            sequence: 20
+            region: @register
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+        validation {
+            maxLength: 200
+            valueRequired: true
+        }
+    )
+
+    pageItem P26_SIZE (
+        type: selectList
+        label {
+            label: Size (trunk need)
+        }
+        lov {
+            type: staticValues
+            staticValues: STATIC2:Small - up to 50 cm;S,Medium - up to 100 cm;M,Large - up to 160 cm;L
+        }
+        layout {
+            sequence: 30
+            region: @register
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+        validation {
+            valueRequired: true
+        }
+    )
+
+    pageItem P26_FROM (
+        type: selectList
+        label {
+            label: Pickup help point (where it is)
+        }
+        lov {
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select store_name as d, store_id as r
+                  from stores
+                 where latitude is not null and longitude is not null
+                 order by store_name
+                ```
+        }
+        layout {
+            sequence: 40
+            region: @register
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+        validation {
+            valueRequired: true
+        }
+    )
+
+    pageItem P26_TO (
+        type: selectList
+        label {
+            label: Destination help point (where it goes)
+        }
+        lov {
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select store_name as d, store_id as r
+                  from stores
+                 where latitude is not null and longitude is not null
+                 order by store_name
+                ```
+        }
+        layout {
+            sequence: 50
+            region: @register
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+        validation {
+            valueRequired: true
+        }
+    )
+
+    button save (
+        buttonName: SAVE
+        label: Register animal
+        layout {
+            sequence: 60
+            region: @register
+            slot: regionBody
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+        }
+    )
+
+    process save-animal (
+        name: Register animal
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                insert into ai_animals (name, species, size_code, from_store_id, to_store_id, status, created_by)
+                values (trim(:P26_NAME), trim(:P26_SPECIES), :P26_SIZE,
+                        to_number(:P26_FROM), to_number(:P26_TO),
+                        'WAITING', ai_login_util.current_user_id);
+                ```
+        }
+        execution {
+            sequence: 20
+            point: afterSubmit
+        }
+        serverSideCondition {
+            whenButtonPressed: @save
+        }
+        successMessage {
+            successMessage: Animal registered.
+        }
+        advanced {
+            executionMappingIdentifier: 3070275942829205
+        }
+    )
+
+    branch stay (
+        name: Stay
+        execution {
+            sequence: 30
+            point: afterProcessing
+        }
+        behavior {
+            target: {
+                page: 26
+                clearCache: 26
+            }
+        }
+        serverSideCondition {
+            whenButtonPressed: @save
+        }
+    )
+
+    region animals-list (
+        name: Registered animals
+        type: interactiveReport
+        layout {
+            sequence: 20
+            slot: body
+        }
+        appearance {
+            template: @/interactive-report
+            templateOptions: #DEFAULT#
+        }
+        source {
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select a.id,
+                       a.name,
+                       a.species,
+                       case a.size_code
+                         when 'S' then 'Small (50 cm trunk)'
+                         when 'M' then 'Medium (100 cm trunk)'
+                         else 'Large (160 cm trunk)'
+                       end as size,
+                       s1.store_name as pickup_at,
+                       s2.store_name as deliver_to,
+                       a.status,
+                       to_char(a.created_at, 'yyyy-mm-dd hh24:mi') as registered
+                  from ai_animals a
+                  join stores s1 on s1.store_id = a.from_store_id
+                  join stores s2 on s2.store_id = a.to_store_id
+                 order by a.created_at desc
+                ```
+        }
+        pagination {
+            type: rowRangesXToY
+        }
+    )
+
+)

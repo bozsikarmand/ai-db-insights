@@ -151,6 +151,21 @@ list navigation-menu (
         }
     )
 
+    entry animals (
+        label: Animals
+        icon {
+            imageIconCssClasses: fa-paw
+        }
+        layout {
+            sequence: 77
+        }
+        link {
+            target: {
+                page: 26
+            }
+        }
+    )
+
     entry home (
         label: Home
         icon {

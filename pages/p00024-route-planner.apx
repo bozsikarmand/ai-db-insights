@@ -166,6 +166,40 @@ apex.jQuery("#route-map").on("spatialmapclick", function(ev, data) {
         }
     )
 
+    pageItem P24_ANIMAL (
+        type: selectList
+        label {
+            label: Registered animal (optional)
+        }
+        lov {
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select name || ' (' || species || ', ' ||
+                       case size_code
+                         when 'S' then 'small'
+                         when 'M' then 'medium'
+                         else 'large'
+                       end || ')' as d,
+                       id as r
+                  from ai_animals
+                 where status = 'WAITING'
+                 order by name
+                ```
+        }
+        layout {
+            sequence: 5
+            region: @plan-controls
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+        }
+        advanced {
+            customAttributes: data-animal-picker="true"
+        }
+    )
+
     pageItem P24_TARGET (
         type: selectList
         label {
@@ -800,6 +834,47 @@ apex.server.process("CLEAR_ROUTE_CB", null, {
         )
     )
 
+    dynamicAction da-animal-select (
+        name: animal selected
+        execution {
+            sequence: 12
+        }
+        when {
+            event: change
+            selectionType: items
+            items: P24_ANIMAL
+        }
+        action animal-select-call (
+            action: executeJsCode
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+            settings {
+                jsCode: ```javascript
+var id = $v("P24_ANIMAL");
+if (!id) { return; }
+apex.server.process("ANIMAL_SELECT_CB", { x01: id }, {
+    dataType: "json",
+    success: function(data) {
+        if (data && data.error) {
+            apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + data.error,unsafe:false}]);
+            return;
+        }
+        apex.item("P24_TARGET").setValue(data.to_id);
+        apex.item("P24_SIZE").setValue(data.size);
+        var m = apex.region("route-map"); if (m) { m.refresh(); }
+        apex.message.showPageSuccess(data.name + ": pickup at " + data.from_label + " - deliver to " + data.to_label + ". Press Plan route.");
+    },
+    error: function(jqXHR, textStatus) {
+        apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
+    }
+});
+```
+            }
+        )
+    )
+
     dynamicAction da-plan-route (
         name: plan route
         execution {
@@ -916,6 +991,60 @@ apex.server.process("PLAN_ROUTE_CB", {
         }
     )
 
+    process animal-select-cb (
+        name: ANIMAL_SELECT_CB
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                  l_a          ai_animals%rowtype;
+                  l_lat        number;
+                  l_lng        number;
+                  l_from_label varchar2(200);
+                  l_to_label   varchar2(200);
+                begin
+                  select * into l_a from ai_animals
+                   where id = to_number(apex_application.g_x01)
+                     and status = 'WAITING';
+                  select latitude, longitude, store_name
+                    into l_lat, l_lng, l_from_label
+                    from stores
+                   where store_id = l_a.from_store_id;
+                  select store_name into l_to_label
+                    from stores
+                   where store_id = l_a.to_store_id;
+                  -- the pickup becomes the reported incident, the
+                  -- destination and size come from the animal itself
+                  apex_util.set_session_state('P24_CLICK_LAT', to_char(l_lat), p_commit => false);
+                  apex_util.set_session_state('P24_CLICK_LNG', to_char(l_lng), p_commit => false);
+                  apex_util.set_session_state('P24_TARGET', to_char(l_a.to_store_id), p_commit => false);
+                  apex_util.set_session_state('P24_SIZE', l_a.size_code, p_commit => false);
+                  apex_json.open_object;
+                  apex_json.write('ok', 'Y');
+                  apex_json.write('name', l_a.name);
+                  apex_json.write('size', l_a.size_code);
+                  apex_json.write('to_id', l_a.to_store_id);
+                  apex_json.write('from_label', l_from_label);
+                  apex_json.write('to_label', l_to_label);
+                  apex_json.close_object;
+                exception
+                  when others then
+                    apex_json.open_object;
+                    apex_json.write('error', substr(sqlerrm, 1, 200));
+                    apex_json.close_object;
+                end;
+                ```
+        }
+        execution {
+            sequence: 25
+            point: ajaxCallback
+        }
+        advanced {
+            executionMappingIdentifier: 3070275942829212
+        }
+    )
+
     process plan-route-cb (
         name: PLAN_ROUTE_CB
         type: executeCode
@@ -972,6 +1101,16 @@ apex.server.process("PLAN_ROUTE_CB", {
                     l_ord((c.rn - 1) * 2 + 1) := c.lng;
                     l_ord((c.rn - 1) * 2 + 2) := c.lat;
                   end loop;
+                  if l_leg = 0 then
+                    -- start the chain at the exact reported incident (or the
+                    -- animal pickup), not at the snapped help point
+                    l_ord.extend(2);
+                    for i in reverse 1 .. l_ord.count - 2 loop
+                      l_ord(i + 2) := l_ord(i);
+                    end loop;
+                    l_ord(1) := to_number(v('P24_CLICK_LNG'));
+                    l_ord(2) := to_number(v('P24_CLICK_LAT'));
+                  end if;
                   merge into ai_route_current t
                   using (select to_number(v('APP_SESSION')) sid, l_leg leg from dual) s
                      on (t.apex_session_id = s.sid and t.leg_no = s.leg)
