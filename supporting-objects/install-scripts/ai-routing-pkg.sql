@@ -228,11 +228,15 @@ create or replace package body ai_routing_pkg as
         l_leg_km := round(l_h(l_prev || ':' || l_node) / 1000, 1);
         if l_steps > 2 then l_legs := l_legs || ','; end if;
         l_legs := l_legs || json_object(
-          'from' value l_name(l_prev),
-          'to'   value l_name(l_node),
-          'km'   value l_leg_km,
-          'by'   value l_helper,
-          'fits' value l_fitflg);
+          'from'      value l_name(l_prev),
+          'to'        value l_name(l_node),
+          'km'        value l_leg_km,
+          'by'        value l_helper,
+          'fits'      value l_fitflg,
+          'from_lng'  value l_lng(l_prev),
+          'from_lat'  value l_lat(l_prev),
+          'to_lng'    value l_lng(l_node),
+          'to_lat'    value l_lat(l_node));
       end;
     end loop;
     l_legs := l_legs || ']';
@@ -242,15 +246,10 @@ create or replace package body ai_routing_pkg as
     l_geom := sdo_geometry(2002, 4326, null, sdo_elem_info_array(1, 2, 1), l_ord);
 
     if v('APP_SESSION') is not null then
-    merge into ai_route_current t
-    using (select to_number(v('APP_SESSION')) sid from dual) s
-       on (t.apex_session_id = s.sid)
-     when matched then
-       update set geometry = l_geom, distance_m = round(l_total), hops = l_steps,
-                  via_names = l_via, updated_date = sysdate
-     when not matched then
-       insert (apex_session_id, geometry, distance_m, hops, via_names)
-       values (s.sid, l_geom, round(l_total), l_steps, l_via);
+      -- leg 0: straight baseline, replaced leg-by-leg by the road-snapping
+      delete from ai_route_current where apex_session_id = to_number(v('APP_SESSION'));
+      insert into ai_route_current (apex_session_id, leg_no, geometry, distance_m, hops, via_names)
+      values (to_number(v('APP_SESSION')), 0, l_geom, round(l_total), l_steps, l_via);
     end if;
 
     return json_object(
@@ -260,6 +259,8 @@ create or replace package body ai_routing_pkg as
       'via'         value l_via,
       'legs'        value json_query(l_legs, '$'),
       'direct_km'   value round(l_direct / 1000, 1),
+      'incident_lng' value p_lng,
+      'incident_lat' value p_lat,
       'nodes'       value l_n);
   end plan_route;
 end ai_routing_pkg;

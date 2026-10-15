@@ -756,11 +756,53 @@ apex.server.process("PLAN_ROUTE_CB", {
         var m = apex.region("route-map"); if (m) { m.refresh(); }
         var r = apex.region("plan-result"); if (r) { r.refresh(); }
         apex.message.showPageSuccess("Route planned.");
-    },
-    error: function(jqXHR, textStatus) {
-        apex.message.showErrors([{type:"error",location:"page",message:"Failed: " + textStatus,unsafe:false}]);
-    }
-});
+        // snap the chain to real roads: OSRM demo server (CORS-friendly),
+        // leg by leg; each leg becomes its own map feature (straight-line
+        // fallback when OSRM has no route for that leg)
+        var legs = (data && data.legs) ? data.legs : [];
+        if (legs.length && window.fetch) {
+            var seq = Promise.resolve();
+            var snapCount = 0;
+            legs.forEach(function(l, i) {
+                seq = seq.then(function() {
+                    var url = "https://router.project-osrm.org/route/v1/driving/"
+                        + l.from_lng + "," + l.from_lat + ";" + l.to_lng + "," + l.to_lat
+                        + "?overview=full&geometries=geojson";
+                    var straight = [[l.from_lng, l.from_lat], [l.to_lng, l.to_lat]];
+                    var sendLeg = function(coords, snapped) {
+                        if (snapped) { snapCount++; }
+                        var stride = Math.max(1, Math.ceil(coords.length / 400));
+                        var slim = [];
+                        for (var k = 0; k < coords.length; k += stride) { slim.push(coords[k]); }
+                        var lastC = coords[coords.length - 1];
+                        var lastS = slim[slim.length - 1];
+                        if (lastS[0] !== lastC[0] || lastS[1] !== lastC[1]) { slim.push(lastC); }
+                        return new Promise(function(res) {
+                            apex.server.process("SAVE_GEO_CB", { x01: JSON.stringify(slim), x02: String(i) }, {
+                                dataType: "json",
+                                success: function() { res(); },
+                                error: function() { res(); }
+                            });
+                        });
+                    };
+                    return fetch(url)
+                        .then(function(resp) { return resp.json(); })
+                        .then(function(j) {
+                            if (j && j.code === "Ok" && j.routes && j.routes[0] && j.routes[0].geometry) {
+                                return sendLeg(j.routes[0].geometry.coordinates, true);
+                            }
+                            return sendLeg(straight, false);
+                        })
+                        .catch(function() { return sendLeg(straight, false); });
+                });
+            });
+            seq.then(function() {
+                var m2 = apex.region("route-map"); if (m2) { m2.refresh(); }
+                if (snapCount > 0) {
+                    apex.message.showPageSuccess("Route snapped to the road network (OSRM), " + snapCount + " of " + legs.length + " legs.");
+                }
+            });
+        }
 ```
             }
         )
@@ -820,6 +862,65 @@ apex.server.process("PLAN_ROUTE_CB", {
         }
         advanced {
             executionMappingIdentifier: 47110401000000004003
+        }
+    )
+
+    process save-geo-cb (
+        name: SAVE_GEO_CB
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                  l_coords varchar2(32767) := apex_application.g_x01;
+                  l_leg    number := to_number(apex_application.g_x02);
+                  l_ord    sdo_ordinate_array := sdo_ordinate_array();
+                  l_n      number;
+                begin
+                  select count(*) into l_n
+                    from json_table(l_coords, '$[*]'
+                      columns (lng number path '$[0]', lat number path '$[1]'));
+                  if l_n < 2 then
+                    apex_json.open_object;
+                    apex_json.write('error', 'need at least 2 points');
+                    apex_json.close_object;
+                    return;
+                  end if;
+                  l_ord.extend(l_n * 2);
+                  for c in (select rownum rn, lng, lat
+                              from json_table(l_coords, '$[*]'
+                                    columns (lng number path '$[0]', lat number path '$[1]'))) loop
+                    l_ord((c.rn - 1) * 2 + 1) := c.lng;
+                    l_ord((c.rn - 1) * 2 + 2) := c.lat;
+                  end loop;
+                  merge into ai_route_current t
+                  using (select to_number(v('APP_SESSION')) sid, l_leg leg from dual) s
+                     on (t.apex_session_id = s.sid and t.leg_no = s.leg)
+                   when matched then
+                     update set geometry = sdo_geometry(2002, 4326, null, sdo_elem_info_array(1, 2, 1), l_ord),
+                                updated_date = sysdate
+                   when not matched then
+                     insert (apex_session_id, leg_no, geometry)
+                     values (s.sid, s.leg, sdo_geometry(2002, 4326, null, sdo_elem_info_array(1, 2, 1), l_ord));
+                  apex_json.open_object;
+                  apex_json.write('ok', 'Y');
+                  apex_json.write('leg', l_leg);
+                  apex_json.write('points', l_n);
+                  apex_json.close_object;
+                exception
+                  when others then
+                    apex_json.open_object;
+                    apex_json.write('error', substr(sqlerrm, 1, 200));
+                    apex_json.close_object;
+                end;
+                ```
+        }
+        execution {
+            sequence: 35
+            point: ajaxCallback
+        }
+        advanced {
+            executionMappingIdentifier: 47110401000000004008
         }
     )
 
