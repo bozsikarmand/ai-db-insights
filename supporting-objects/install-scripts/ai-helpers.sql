@@ -1,14 +1,18 @@
 -- Registered transport helpers: identity-verified, with vehicle data and
 -- trunk size - the planner assigns the smallest sufficient verified,
 -- admin-approved and available vehicle.
-create table ai_helpers (
+begin
+  execute immediate q'[create table ai_helpers (
   id             number generated always as identity primary key,
   helper_name    varchar2(200) not null,
   vehicle_type   varchar2(100) not null,
   trunk_size_cm  number not null,
   verified       boolean not null,
   created_date   date default sysdate not null
-);
+)]';
+exception
+  when others then null; -- already installed
+end;
 /
 
 -- helper self-registration (page 25): the helper IS an app user; the row
@@ -35,8 +39,14 @@ begin
 end;
 /
 
--- child rows first (ai_helper_routes references ai_helpers)
+-- child rows first: every table that references ai_helpers(id) must be
+-- cleared for the seeded rows, otherwise the FK blocks the reseed and the
+-- inserts pile up duplicates on every import (ORA-02292)
 delete from ai_helper_routes
+ where helper_id in (select id from ai_helpers where user_id is null);
+delete from ai_helper_vehicles
+ where helper_id in (select id from ai_helpers where user_id is null);
+delete from ai_helper_upgrades
  where helper_id in (select id from ai_helpers where user_id is null);
 
 delete from ai_helpers where user_id is null;
