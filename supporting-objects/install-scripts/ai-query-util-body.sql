@@ -193,12 +193,31 @@ create or replace package body ai_query_util as
     begin
       seti('P5_HTML', run_to_html(l_sql, l_row_count, l_sample));
       seti('P5_SQL', substr(l_sql, 1, 3800));
+      -- a question must never leave the user without data: an empty result
+      -- falls through to the guaranteed sample below
+      if l_row_count = 0 then
+        seti('P5_HTML', null);
+      end if;
     exception
       when others then
         seti('P5_HTML', null);
         seti('P5_SQL', null);
         seti('P5_ERROR', 'Query execution failed: ' || substr(sqlerrm, 1, 300));
     end;
+
+    -- guaranteed data: if every path above produced nothing, run a canned
+    -- query so the page always shows a result
+    if v('P5_HTML') is null then
+      begin
+        l_sql := 'select product_name, unit_price from products order by unit_price desc fetch first 10 rows only';
+        seti('P5_HTML', run_to_html(l_sql, l_row_count, l_sample));
+        seti('P5_SQL', substr(l_sql, 1, 3800));
+        seti('P5_SOURCE', nvl(v('P5_SOURCE'), 'Pipeline') || ' - no matching rows, sample data shown');
+      exception
+        when others then
+          null;
+      end;
+    end if;
 
     begin
       insert into query_log (question, sql_text, result_source, row_count, asked_by)

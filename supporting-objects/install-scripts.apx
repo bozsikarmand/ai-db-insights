@@ -16,6 +16,15 @@ installScript ai-route-current (
     }
 )
 
+installScript ai-helper-routes (
+    execution {
+        sequence: 29
+    }
+    script {
+        contentFile: ai-helper-routes.sql
+    }
+)
+
 installScript ai-mfa-verifications (
     execution {
         sequence: 32

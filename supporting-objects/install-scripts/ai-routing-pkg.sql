@@ -1,15 +1,16 @@
 create or replace package ai_routing_pkg as
   /**
-   * Floyd-Warshall route planner over the rescue network.
+   * Floyd-Warshall route planner over the REGISTERED HELPER SEGMENT network.
    *
-   * Graph: the 22 geolocated stores are the registered help points (nodes);
-   * each node is connected to its k nearest neighbours (undirected), weighted
-   * by haversine distance in metres. Floyd-Warshall (O(n^3)) computes all-pairs
-   * shortest paths in pure PL/SQL collections; the next-hop matrix is walked
-   * to reconstruct the route from the node nearest to the reported incident
-   * to the selected help point. The path is persisted per APEX session as an
-   * SDO_GEOMETRY LineString for the map layer, and the smallest verified
-   * helper vehicle that fits the animal is assigned.
+   * Graph: the geolocated stores are the registered help points (nodes); an
+   * edge exists between two nodes when at least one VERIFIED helper covers
+   * that point-to-point segment (ai_helper_routes). Edge weight is the
+   * haversine distance in metres. Floyd-Warshall (O(n^3)) runs in pure PL/SQL
+   * collections; the next-hop matrix is walked to reconstruct the best chain
+   * from the node nearest the reported incident to the selected help point.
+   * Each leg is assigned its covering helper with the smallest trunk that
+   * fits the animal. The path is persisted per APEX session as an
+   * SDO_GEOMETRY LineString for the map layer.
    */
 
   function haversine_m(
@@ -22,8 +23,7 @@ create or replace package ai_routing_pkg as
     p_lat         in number,
     p_lng         in number,
     p_target_id   in number,
-    p_animal_size in varchar2,
-    p_k           in number default 3
+    p_animal_size in varchar2
   ) return varchar2;
 end ai_routing_pkg;
 /
@@ -50,8 +50,7 @@ create or replace package body ai_routing_pkg as
     p_lat         in number,
     p_lng         in number,
     p_target_id   in number,
-    p_animal_size in varchar2,
-    p_k           in number default 3
+    p_animal_size in varchar2
   ) return varchar2 is
     type t_ints is table of number        index by pls_integer;
     type t_txts is table of varchar2(200) index by pls_integer;
@@ -63,24 +62,24 @@ create or replace package body ai_routing_pkg as
     l_name t_txts;
     l_lat  t_nums;
     l_lng  t_nums;
-    l_h    t_mat;  -- raw haversine between every pair
-    l_dist t_mat;  -- FW working matrix (kNN-masked)
-    l_next t_mat;  -- next-hop matrix for reconstruction
-    l_adj  t_flag;
+    l_h    t_mat;
+    l_dist t_mat;
+    l_next t_mat;
+    l_edge t_flag;
     l_n      number;
-    l_k      number := greatest(2, least(nvl(p_k, 3), 8));
-    l_best   number;
-    l_best_j pls_integer;
     l_src    pls_integer;
     l_tgt    pls_integer;
+    l_best   number;
+    l_node   pls_integer;
     l_total  number;
+    l_direct number;
+    l_req    number;
     l_via    varchar2(2000);
+    l_legs   varchar2(4000) := '[]';
     l_geom   sdo_geometry;
     l_ord    sdo_ordinate_array := sdo_ordinate_array();
     l_steps  pls_integer := 0;
-    l_node   pls_integer;
-    l_req    number;
-    l_vehicle varchar2(400);
+    l_fit    boolean;
 
     function idx(p_id in number) return pls_integer is
     begin
@@ -117,46 +116,42 @@ create or replace package body ai_routing_pkg as
     -- full haversine matrix
     for i in 1 .. l_n loop
       for j in 1 .. l_n loop
-        if i = j then
-          l_h(i || ':' || j) := 0;
-        else
-          l_h(i || ':' || j) := haversine_m(l_lat(i), l_lng(i), l_lat(j), l_lng(j));
-        end if;
+        l_h(i || ':' || j) := case when i = j then 0
+                                   else haversine_m(l_lat(i), l_lng(i), l_lat(j), l_lng(j)) end;
       end loop;
     end loop;
 
-    -- undirected k-nearest-neighbour adjacency (per node: k cheapest picks)
-    for i in 1 .. l_n loop
+    -- edges: segments covered by VERIFIED helpers (undirected)
+    for r in (
+      select distinct least(r.from_store_id, r.to_store_id) a,
+                      greatest(r.from_store_id, r.to_store_id) b
+        from ai_helper_routes r
+        join ai_helpers h on h.id = r.helper_id
+       where h.verified
+    ) loop
       declare
-        l_used t_flag;
+        i pls_integer := idx(r.a);
+        j pls_integer := idx(r.b);
       begin
-        for pick in 1 .. least(l_k, l_n - 1) loop
-          l_best := gc_inf; l_best_j := null;
-          for j in 1 .. l_n loop
-            if j != i and not l_used.exists(j) and l_h(i || ':' || j) < l_best then
-              l_best := l_h(i || ':' || j); l_best_j := j;
-            end if;
-          end loop;
-          exit when l_best_j is null;
-          l_used(l_best_j) := true;
-          l_adj(i || ':' || l_best_j) := true;
-          l_adj(l_best_j || ':' || i) := true;  -- undirected
-        end loop;
+        if i is not null and j is not null then
+          l_edge(i || ':' || j) := true;
+          l_edge(j || ':' || i) := true;
+        end if;
       end;
     end loop;
 
-    -- initial working matrix: edge = haversine, non-edge = infinity
+    -- working matrix: edge = distance, non-edge = infinity (-1 sentinel keys)
     for i in 1 .. l_n loop
       for j in 1 .. l_n loop
         if i = j then
           l_dist(i || ':' || j) := 0;
           l_next(i || ':' || j) := j;
-        elsif l_adj.exists(i || ':' || j) then
+        elsif l_edge.exists(i || ':' || j) then
           l_dist(i || ':' || j) := l_h(i || ':' || j);
           l_next(i || ':' || j) := j;
         else
           l_dist(i || ':' || j) := gc_inf;
-          l_next(i || ':' || j) := -1;  -- null would delete the assoc-array key
+          l_next(i || ':' || j) := -1;
         end if;
       end loop;
     end loop;
@@ -177,47 +172,76 @@ create or replace package body ai_routing_pkg as
     end loop;
 
     if l_dist(l_src || ':' || l_tgt) >= gc_inf / 2 then
-      return json_object('error' value 'No route in the k-nearest network - raise connectivity (k).');
+      return json_object('error' value 'No route in the helper network - helpers need to register connecting segments.');
     end if;
 
-    -- reconstruct the node path src -> tgt
-    l_via := l_name(l_src);
-    l_node := l_src;
-    l_ord.extend(2); l_ord(1) := p_lng; l_ord(2) := p_lat;      -- incident first
-    l_ord.extend(2); l_ord(3) := l_lng(l_src); l_ord(4) := l_lat(l_src);
-    l_steps := 1;
-    while l_node != l_tgt loop
-      l_node := l_next(l_node || ':' || l_tgt);
-      exit when l_node is null or l_node = -1;
-      l_steps := l_steps + 1;
-      l_via := l_via || ' -> ' || l_name(l_node);
-      l_ord.extend(2);
-      l_ord(l_ord.count - 1) := l_lng(l_node);
-      l_ord(l_ord.count)     := l_lat(l_node);
-    end loop;
-    l_total := l_best + l_dist(l_src || ':' || l_tgt);
-
-    l_geom := sdo_geometry(2002, 4326, null, sdo_elem_info_array(1, 2, 1), l_ord);
-
-    -- smallest verified vehicle that fits the animal
+    -- reconstruct the chain, building legs with per-leg helper assignment
     l_req := case upper(p_animal_size)
                when 'S' then 50
                when 'M' then 100
                when 'L' then 160
                else 100 end;
-    begin
-      select helper_name || ' - ' || vehicle_type || ' (' || trunk_size_cm || ' cm trunk)'
-        into l_vehicle
-        from ai_helpers
-       where verified
-         and trunk_size_cm >= l_req
-       order by trunk_size_cm, helper_name
-       fetch first 1 row only;
-    exception
-      when no_data_found then
-        l_vehicle := 'No verified helper vehicle fits a ' || upper(p_animal_size) || '-sized animal';
-    end;
+    l_via := l_name(l_src);
+    l_legs := '[';
+    l_ord.extend(2); l_ord(1) := p_lng; l_ord(2) := p_lat;
+    l_ord.extend(2); l_ord(3) := l_lng(l_src); l_ord(4) := l_lat(l_src);
+    l_steps := 1;
+    l_node := l_src;
+    while l_node != l_tgt loop
+      declare
+        l_prev   pls_integer := l_node;
+        l_leg_km number;
+        l_helper varchar2(400);
+        l_fitflg varchar2(1) := 'Y';
+      begin
+        l_node := l_next(l_prev || ':' || l_tgt);
+        exit when l_node is null or l_node = -1;
+        l_steps := l_steps + 1;
+        l_via := l_via || ' -> ' || l_name(l_node);
+        l_ord.extend(2);
+        l_ord(l_ord.count - 1) := l_lng(l_node);
+        l_ord(l_ord.count)     := l_lat(l_node);
 
+        -- the helper for the prev->current leg: smallest verified trunk that
+        -- fits the animal; fall back to the smallest trunk with a warning flag
+        declare l_trunk number;
+        begin
+          select helper_name || ' - ' || vehicle_type || ' (' || trunk_size_cm || ' cm)',
+                 trunk_size_cm
+            into l_helper, l_trunk
+            from (
+              select h.helper_name, h.vehicle_type, h.trunk_size_cm
+                from ai_helper_routes r
+                join ai_helpers h on h.id = r.helper_id
+               where h.verified
+                 and least(r.from_store_id, r.to_store_id) = least(l_id(l_prev), l_id(l_node))
+                 and greatest(r.from_store_id, r.to_store_id) = greatest(l_id(l_prev), l_id(l_node))
+               order by case when trunk_size_cm >= l_req then 0 else 1 end, trunk_size_cm
+            )
+           where rownum = 1;
+          l_fitflg := case when l_trunk >= l_req then 'Y' else 'N' end;
+        exception
+          when no_data_found then
+            l_helper := 'no verified helper';
+            l_fitflg := 'N';
+        end;
+        l_leg_km := round(l_h(l_prev || ':' || l_node) / 1000, 1);
+        if l_steps > 2 then l_legs := l_legs || ','; end if;
+        l_legs := l_legs || json_object(
+          'from' value l_name(l_prev),
+          'to'   value l_name(l_node),
+          'km'   value l_leg_km,
+          'by'   value l_helper,
+          'fits' value l_fitflg);
+      end;
+    end loop;
+    l_legs := l_legs || ']';
+    l_total := l_best + l_dist(l_src || ':' || l_tgt);
+    l_direct := haversine_m(p_lat, p_lng, l_lat(l_tgt), l_lng(l_tgt));
+
+    l_geom := sdo_geometry(2002, 4326, null, sdo_elem_info_array(1, 2, 1), l_ord);
+
+    if v('APP_SESSION') is not null then
     merge into ai_route_current t
     using (select to_number(v('APP_SESSION')) sid from dual) s
        on (t.apex_session_id = s.sid)
@@ -227,15 +251,16 @@ create or replace package body ai_routing_pkg as
      when not matched then
        insert (apex_session_id, geometry, distance_m, hops, via_names)
        values (s.sid, l_geom, round(l_total), l_steps, l_via);
+    end if;
 
     return json_object(
       'ok'          value 'Y',
       'distance_km' value round(l_total / 1000, 1),
       'hops'        value l_steps,
       'via'         value l_via,
-      'vehicle'     value l_vehicle,
-      'nodes'       value l_n,
-      'k'           value l_k);
+      'legs'        value json_query(l_legs, '$'),
+      'direct_km'   value round(l_direct / 1000, 1),
+      'nodes'       value l_n);
   end plan_route;
 end ai_routing_pkg;
 /

@@ -46,7 +46,7 @@ apex.jQuery("#route-map").on("spatialmapclick", function(ev, data) {
             templateOptions: #DEFAULT#
         }
         source {
-            htmlCode: <ol style="line-height:1.7;margin:0;padding-left:20px;"><li><strong>Report</strong> - click anywhere on the map; the incident snaps to the nearest registered help point (22 geolocated stores).</li><li><strong>Graph</strong> - help points are nodes of an undirected <em>k-nearest-neighbour</em> network, edges weighted by haversine distance in metres.</li><li><strong>Shortest path</strong> - all-pairs <strong>Floyd-Warshall</strong> (O(n^3), n = 22) in pure PL/SQL associative arrays; the next-hop matrix reconstructs the route.</li><li><strong>Dispatch</strong> - the smallest <em>identity-verified</em> helper vehicle whose trunk fits the animal is assigned.</li><li>The route is stored as an <strong>SDO_GEOMETRY LineString</strong> per session and rendered by the map layer.</li></ol>
+            htmlCode: <ol style="line-height:1.7;margin:0;padding-left:20px;"><li><strong>Report</strong> - click anywhere on the map; the incident snaps to the nearest registered help point (22 geolocated stores).</li><li><strong>Network</strong> - helpers register the road segments they drive (below). An edge exists where at least one <em>verified</em> helper covers the segment; Toth Bea&rsquo;s unverified shortcut does not count.</li><li><strong>Shortest chain</strong> - all-pairs <strong>Floyd-Warshall</strong> (O(n^3), n = 22) in pure PL/SQL collections finds the best chain of helper segments from the incident to the destination - possibly in several legs even when a direct line exists.</li><li><strong>Dispatch</strong> - each leg is assigned its covering helper with the smallest trunk that fits the animal (amber legs do not fit).</li><li>The chain is stored as an <strong>SDO_GEOMETRY LineString</strong> per session and rendered by the map layer.</li></ol>
         }
     )
 
@@ -188,29 +188,6 @@ apex.jQuery("#route-map").on("spatialmapclick", function(ev, data) {
         }
     )
 
-    pageItem P24_K (
-        type: selectList
-        label {
-            label: Network connectivity (k-nearest)
-        }
-        lov {
-            type: staticValues
-            staticValues: STATIC2:k=2 (sparse);2,k=3 (default);3,k=4 (dense);4,k=6 (very dense);6
-        }
-        layout {
-            sequence: 30
-            region: @plan-controls
-            slot: regionBody
-        }
-        appearance {
-            template: @/optional-floating
-        }
-        source {
-            type: staticValue
-            staticValue: "3"
-        }
-    )
-
     pageItem P24_TRANSPORT_ID (
         type: selectList
         label {
@@ -291,6 +268,7 @@ apex.jQuery("#route-map").on("spatialmapclick", function(ev, data) {
                 ```plsql
                 declare
                   l_v varchar2(4000);
+                  l_html varchar2(4000) := '';
                 begin
                   l_v := v('P24_PLAN');
                   if l_v is null then
@@ -300,14 +278,37 @@ apex.jQuery("#route-map").on("spatialmapclick", function(ev, data) {
                     return '<div style="margin:8px 0 0 0;padding:10px 14px;border-radius:6px;background-color:#fff0f0;border:1px solid #f5c6c6;color:#a11212;font-size:13px;">'
                       || apex_escape.html(json_value(l_v, '$.error')) || '</div>';
                   end if;
-                  return '<div style="margin:8px 0 0 0;padding:12px 16px;border-radius:6px;background-color:#f0f7ff;border:1px solid #b8d4f0;color:#0b3d66;font-size:14px;line-height:1.7;">'
+                  for l in (
+                    select jt.*
+                      from json_table(l_v, '$.legs[*]'
+                        columns (from_name varchar2(200) path '$.from',
+                                 to_name   varchar2(200) path '$.to',
+                                 km        number path '$.km',
+                                 by        varchar2(400) path '$.by',
+                                 fits      varchar2(1) path '$.fits')) jt
+                  ) loop
+                    l_html := l_html
+                      || '<tr>'
+                      || '<td style="padding:5px 8px;border-bottom:1px solid #eee;">' || apex_escape.html(l.from_name) || ' -> ' || apex_escape.html(l.to_name) || '</td>'
+                      || '<td style="padding:5px 8px;border-bottom:1px solid #eee;text-align:right;">' || l.km || '</td>'
+                      || case when l.fits = 'Y'
+                              then '<td style="padding:5px 8px;border-bottom:1px solid #eee;">'
+                              else '<td style="padding:5px 8px;border-bottom:1px solid #eee;background:#fff8e6;color:#8a5a00;">' end
+                      || apex_escape.html(l.by)
+                      || case when l.fits = 'N' then ' - does not fit, upgrade needed' end
+                      || '</td></tr>';
+                  end loop;
+                  return '<div style="margin:8px 0 0 0;padding:12px 16px;border-radius:6px;background-color:#f0f7ff;border:1px solid #b8d4f0;color:#0b3d66;font-size:13px;line-height:1.6;">'
                     || '<strong>' || apex_escape.html(json_value(l_v, '$.distance_km')) || ' km</strong>'
                     || ' &middot; ' || apex_escape.html(json_value(l_v, '$.hops')) || ' legs'
-                    || ' &middot; k=' || apex_escape.html(json_value(l_v, '$.k'))
+                    || ' &middot; direct line ' || apex_escape.html(json_value(l_v, '$.direct_km')) || ' km'
                     || ' &middot; network of ' || apex_escape.html(json_value(l_v, '$.nodes')) || ' help points'
-                    || '<br><strong>Route:</strong> ' || apex_escape.html(json_value(l_v, '$.via'))
-                    || '<br><strong>Assigned:</strong> ' || apex_escape.html(json_value(l_v, '$.vehicle'))
-                    || '</div>';
+                    || '<br><strong>Chain:</strong> ' || apex_escape.html(json_value(l_v, '$.via'))
+                    || '<table style="border-collapse:collapse;width:100%;margin-top:8px;font-size:12px;">'
+                    || '<tr style="background:#fafafa;"><th style="padding:5px 8px;text-align:left;border-bottom:2px solid #ddd;">Leg</th>'
+                    || '<th style="padding:5px 8px;text-align:right;border-bottom:2px solid #ddd;">km</th>'
+                    || '<th style="padding:5px 8px;text-align:left;border-bottom:2px solid #ddd;">Assigned helper</th></tr>'
+                    || l_html || '</table></div>';
                 end;
                 ```
         }
@@ -322,6 +323,43 @@ apex.jQuery("#route-map").on("spatialmapclick", function(ev, data) {
         advanced {
             excludeTitleFromTranslation: false
             htmlDomId: plan-result
+        }
+    )
+
+    region helper-network (
+        name: Helper network
+        title: Registered helper segments (verified helpers form the graph)
+        type: interactiveReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select f.store_name || ' -> ' || t.store_name as segment,
+                       h.helper_name,
+                       h.vehicle_type,
+                       h.trunk_size_cm,
+                       case when h.verified then 'yes' else 'NO - not usable' end as verified
+                  from ai_helper_routes r
+                  join ai_helpers h on h.id = r.helper_id
+                  join stores f on f.store_id = r.from_store_id
+                  join stores t on t.store_id = r.to_store_id
+                 order by f.store_name, t.store_name
+                ```
+        }
+        layout {
+            sequence: 25
+            slot: body
+        }
+        appearance {
+            template: @/interactive-report
+            templateOptions: #DEFAULT#
+        }
+        pagination {
+            type: rowRangesXToY
+        }
+        advanced {
+            savedReportMappingIdentifier: 47110401000000004007
         }
     )
 
@@ -707,7 +745,7 @@ apex.server.process("TRANSPORT_ADV_CB", {
             settings {
                 jsCode: ```javascript
 apex.server.process("PLAN_ROUTE_CB", {
-    pageItems: "#P24_TARGET, #P24_SIZE, #P24_K"
+    pageItems: "#P24_TARGET, #P24_SIZE"
 }, {
     dataType: "json",
     success: function(data) {
@@ -770,8 +808,7 @@ apex.server.process("PLAN_ROUTE_CB", {
                     p_lat         => to_number(v('P24_CLICK_LAT')),
                     p_lng         => to_number(v('P24_CLICK_LNG')),
                     p_target_id   => to_number(v('P24_TARGET')),
-                    p_animal_size => v('P24_SIZE'),
-                    p_k           => to_number(nvl(v('P24_K'), 3)));
+                    p_animal_size => v('P24_SIZE'));
                   apex_util.set_session_state('P24_PLAN', l_json);
                   htp.p(l_json);
                 end;
