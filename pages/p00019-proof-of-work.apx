@@ -286,7 +286,7 @@ apex.server.process("ALTCHA_SOLVE_CB", null, {
                 begin
                   begin
                                         apex_util.set_session_state('P19_ALT_CHALLENGE', lib_altcha_pkg.create_challenge_json(
-                                          p_secret => 'REDACTED_ALTCHA_HMAC_KEY',
+                                          p_secret => ai_app_secret('ALTCHA_HMAC'),
                                           p_max_number => 100000,
                                           p_expiry_secs => 600 ));
                                         apex_util.set_session_state('P19_ALT_RESULT', 'Challenge created - solve it (in production the browser JS does the work).');
@@ -359,7 +359,7 @@ apex.server.process("ALTCHA_SOLVE_CB", null, {
                                           || '","maxnumber":' || l_max || ',"salt":"' || l_salt
                                           || '","signature":"' || l_sig || '","number":' || l_num || '}';
                                         l_payload_b64 := apex_web_service.blob2clobbase64(to_blob(utl_raw.cast_to_raw(l_payload)));
-                                        if lib_altcha_pkg.verify_solution(l_payload_b64, 'REDACTED_ALTCHA_HMAC_KEY') then
+                                        if lib_altcha_pkg.verify_solution(l_payload_b64, ai_app_secret('ALTCHA_HMAC')) then
                                           apex_util.set_session_state('P19_ALT_RESULT', 'PoW solved at ' || l_num || ' in '
                                             || ((dbms_utility.get_time - l_t0) * 10) || ' ms - verify OK via lib_altcha_pkg.');
                                         else

@@ -180,3 +180,12 @@ installScript ai-transports-v2 (
     }
 )
 
+
+installScript ai-app-secrets (
+    execution {
+        sequence: 5
+    }
+    script {
+        contentFile: ai-app-secrets.sql
+    }
+)
