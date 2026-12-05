@@ -58,7 +58,7 @@ deployments/default.json        deployment settings
 
 1. Import the application into an APEX workspace. The supporting-object install scripts create the schema objects and the demo data.
 2. Create the web credential `credentials-for-groq` and enter your own API key for an OpenAI-compatible provider. No key is stored in this repository.
-3. Before installing, replace the `CHANGE_ME_BEFORE_INSTALL` placeholder in `supporting-objects/install-scripts/demo-user.sql` with a password of your choice. Sign in with that demo user, then set up MFA on the *My MFA* page.
+3. Before installing, replace the `CHANGE_ME_BEFORE_INSTALL` placeholders in `supporting-objects/install-scripts/demo-user.sql` and `lib-demo-data.sql` (viewer account) with passwords of your choice. Sign in with that demo user, then set up MFA on the *My MFA* page.
 4. The ALTCHA HMAC key for the proof-of-work demo is generated randomly per installation (table `ai_app_secrets`, function `ai_app_secret`); the parsing schema needs `EXECUTE` on `DBMS_CRYPTO`. No key is stored in this repository.
 
 ## Status
