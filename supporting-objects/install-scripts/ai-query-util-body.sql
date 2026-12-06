@@ -1,5 +1,62 @@
 create or replace package body ai_query_util as
 
+  function is_destructive_intent(p_question in varchar2) return boolean is
+  begin
+    -- Oracle regular expressions have no \b word boundary (it never
+    -- matched, so the guard let everything through); ([^a-z0-9_]|$) does it.
+    return regexp_like(lower(trim(p_question)),
+      '^(delete|drop|truncate|insert|update|alter)([^a-z0-9_]|$)|delete\s+(all|every)([^a-z0-9_]|$)');
+  end is_destructive_intent;
+
+  function fallback_sql(p_question in varchar2) return varchar2 is
+    l_q varchar2(4000);
+  begin
+    l_q := replace(substr(p_question, 1, 200), '''', '''''');
+
+    return 'select ''Product'' search_type, p.product_name name, null detail, p.unit_price amount'
+      || ' from products p where upper(p.product_name) like upper(''%' || l_q || '%'')'
+      || ' union all select ''Customer'', c.full_name, c.email_address, null from customers c'
+      || ' where upper(c.full_name) like upper(''%' || l_q || '%'')'
+      || ' or upper(c.email_address) like upper(''%' || l_q || '%'')'
+      || ' union all select ''Store'', s.store_name, s.physical_address, null from stores s'
+      || ' where upper(s.store_name) like upper(''%' || l_q || '%'')'
+      || ' order by 1, 2 fetch first 50 rows only';
+  end fallback_sql;
+
+  function vet_model_sql(p_raw in clob, p_sql out varchar2) return varchar2 is
+    l_sql varchar2(3800);
+    l_cur number;
+  begin
+    l_sql := trim(regexp_replace(p_raw, ';\s*$', ''));
+    l_sql := replace(l_sql, chr(96));
+    l_sql := regexp_replace(l_sql, '^sql\s+', '', 1, 1, 'i');
+    p_sql := l_sql;
+
+    if not upper(l_sql) like 'SELECT%'
+       or regexp_like(l_sql, '(insert|update|delete|drop|alter|create|merge|truncate|grant|revoke)', 'i')
+    then
+      return 'SAFETY';
+    end if;
+
+    if not regexp_like(l_sql, 'fetch\s+first', 'i') then
+      l_sql := l_sql || ' fetch first 50 rows only';
+      p_sql := l_sql;
+    end if;
+
+    begin
+      l_cur := dbms_sql.open_cursor;
+      dbms_sql.parse(l_cur, l_sql, dbms_sql.native);
+      dbms_sql.close_cursor(l_cur);
+    exception
+      when others then
+        if dbms_sql.is_open(l_cur) then
+          dbms_sql.close_cursor(l_cur);
+        end if;
+        return 'PARSE';
+    end;
+    return null;
+  end vet_model_sql;
+
   function run_to_html(
     p_sql       in varchar2,
     p_row_count out integer,
@@ -82,7 +139,6 @@ create or replace package body ai_query_util as
     l_prompt    varchar2(32767);
     l_raw       clob;
     l_sql       varchar2(3800);
-    l_q         varchar2(4000);
     l_fallback  varchar2(3800);
     l_row_count integer;
     l_sample    varchar2(2000);
@@ -102,16 +158,7 @@ create or replace package body ai_query_util as
       return;
     end if;
 
-    l_q := replace(substr(v('P5_QUESTION'), 1, 200), '''', '''''');
-
-    l_fallback := 'select ''Product'' search_type, p.product_name name, null detail, p.unit_price amount'
-      || ' from products p where upper(p.product_name) like upper(''%' || l_q || '%'')'
-      || ' union all select ''Customer'', c.full_name, c.email_address, null from customers c'
-      || ' where upper(c.full_name) like upper(''%' || l_q || '%'')'
-      || ' or upper(c.email_address) like upper(''%' || l_q || '%'')'
-      || ' union all select ''Store'', s.store_name, s.physical_address, null from stores s'
-      || ' where upper(s.store_name) like upper(''%' || l_q || '%'')'
-      || ' order by 1, 2 fetch first 50 rows only';
+    l_fallback := fallback_sql(v('P5_QUESTION'));
 
     l_prompt := 'You generate read-only SQL for the CENTRAL schema.'
       || ' Tables: CUSTOMERS(customer_id, full_name, email_address);'
@@ -132,7 +179,7 @@ create or replace package body ai_query_util as
       || ' Question: ' || v('P5_QUESTION')
       || ' SQL:';
 
-    if regexp_like(lower(trim(v('P5_QUESTION'))), '^(delete|drop|truncate|insert|update|alter)\b|delete\s+(all|every)\b')
+    if is_destructive_intent(v('P5_QUESTION'))
     then
       seti('P5_ERROR', 'Destructive intent detected in the question. Blocked by the intent guard before the model was called.');
       seti('P5_SOURCE', 'Keyword fallback (intent guard)');
@@ -151,38 +198,18 @@ create or replace package body ai_query_util as
       end;
 
       if l_raw is not null then
-        l_sql := trim(regexp_replace(l_raw, ';\s*$', ''));
-        l_sql := replace(l_sql, chr(96));
-        l_sql := regexp_replace(l_sql, '^sql\s+', '', 1, 1, 'i');
-
-        if not upper(l_sql) like 'SELECT%'
-           or regexp_like(l_sql, '(insert|update|delete|drop|alter|create|merge|truncate|grant|revoke)', 'i')
-        then
-          seti('P5_ERROR', 'Model output failed the safety checks, keyword fallback was used.');
-          seti('P5_SOURCE', 'Keyword fallback (safety check)');
-          l_sql := l_fallback;
-
-        elsif not regexp_like(l_sql, 'fetch\s+first', 'i') then
-          l_sql := l_sql || ' fetch first 50 rows only';
-        end if;
-
-        if v('P5_ERROR') is null or v('P5_ERROR') not like 'Model output failed%' then
-          declare
-            l_cur number;
-          begin
-            l_cur := dbms_sql.open_cursor;
-            dbms_sql.parse(l_cur, l_sql, dbms_sql.native);
-            dbms_sql.close_cursor(l_cur);
-          exception
-            when others then
-              if dbms_sql.is_open(l_cur) then
-                dbms_sql.close_cursor(l_cur);
-              end if;
-              seti('P5_ERROR', 'Model SQL did not parse, keyword fallback was used.');
-              seti('P5_SOURCE', 'Keyword fallback (parse check)');
-              l_sql := l_fallback;
-          end;
-        end if;
+        case vet_model_sql(l_raw, l_sql)
+          when 'SAFETY' then
+            seti('P5_ERROR', 'Model output failed the safety checks, keyword fallback was used.');
+            seti('P5_SOURCE', 'Keyword fallback (safety check)');
+            l_sql := l_fallback;
+          when 'PARSE' then
+            seti('P5_ERROR', 'Model SQL did not parse, keyword fallback was used.');
+            seti('P5_SOURCE', 'Keyword fallback (parse check)');
+            l_sql := l_fallback;
+          else
+            null;
+        end case;
       end if;
     end if;
 
