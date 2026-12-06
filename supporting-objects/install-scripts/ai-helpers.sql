@@ -42,12 +42,20 @@ end;
 -- child rows first: every table that references ai_helpers(id) must be
 -- cleared for the seeded rows, otherwise the FK blocks the reseed and the
 -- inserts pile up duplicates on every import (ORA-02292)
-delete from ai_helper_routes
- where helper_id in (select id from ai_helpers where user_id is null);
-delete from ai_helper_vehicles
- where helper_id in (select id from ai_helpers where user_id is null);
-delete from ai_helper_upgrades
- where helper_id in (select id from ai_helpers where user_id is null);
+-- (on a fresh install the child tables do not exist yet: ORA-00942 is ignored)
+begin
+  for t in (select column_value as tab
+              from table(sys.odcivarchar2list('ai_helper_routes', 'ai_helper_vehicles', 'ai_helper_upgrades'))) loop
+    begin
+      execute immediate 'delete from ' || t.tab
+        || ' where helper_id in (select id from ai_helpers where user_id is null)';
+    exception
+      when others then
+        if sqlcode != -942 then raise; end if;
+    end;
+  end loop;
+end;
+/
 
 delete from ai_helpers where user_id is null;
 

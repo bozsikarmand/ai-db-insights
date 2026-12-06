@@ -13,12 +13,11 @@ declare
   l_tpl number;
   procedure ins_perm(p_name varchar2, p_label varchar2) is
   begin
-    insert into lib_permissions (name, display_name, module, guard_name)
-    select p_name, p_label, 'ai-db-insights', p_name from dual
-     where not exists (select 1 from lib_permissions where name = p_name)
-    returning id into l_perm_admin;
-  exception when others then
     select id into l_perm_admin from lib_permissions where name = p_name;
+  exception when no_data_found then
+    insert into lib_permissions (name, display_name, module, guard_name)
+    values (p_name, p_label, 'ai-db-insights', p_name)
+    returning id into l_perm_admin;
   end;
 begin
   -- tenant

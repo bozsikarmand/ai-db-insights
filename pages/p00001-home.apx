@@ -470,11 +470,11 @@ apex.server.process("EMAIL_REPORT_CB", { pageItems: "#P1_REPORT_TO" }, {
                                         l_to := nvl(:P1_REPORT_TO,
                                                     lib_settings_pkg.get_setting(l_tenant, 'reports.recipient',
                                                       'demo@ai-db-insights.dev'));
-                                        select nvl(sum(oi.unit_price * oi.quantity), 0),
+                                        select (select nvl(sum(oi.unit_price * oi.quantity), 0) from order_items oi),
                                                (select count(*) from orders),
                                                (select count(*) from customers)
                                           into l_revenue, l_orders, l_customers
-                                          from order_items oi;
+                                          from dual;
                                         l_vars := json_object(
                                           'first_name'    value 'Demo',
                                           'revenue'       value to_char(l_revenue, '999G999G999'),

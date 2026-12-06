@@ -1,6 +1,6 @@
 installScript ai-helpers (
     execution {
-        sequence: 26
+        sequence: 20
     }
     script {
         contentFile: ai-helpers.sql
@@ -9,7 +9,7 @@ installScript ai-helpers (
 
 installScript ai-route-current (
     execution {
-        sequence: 27
+        sequence: 55
     }
     script {
         contentFile: ai-route-current.sql
@@ -18,7 +18,7 @@ installScript ai-route-current (
 
 installScript ai-helper-routes (
     execution {
-        sequence: 29
+        sequence: 40
     }
     script {
         contentFile: ai-helper-routes.sql
@@ -27,7 +27,7 @@ installScript ai-helper-routes (
 
 installScript ai-mfa-verifications (
     execution {
-        sequence: 32
+        sequence: 35
     }
     script {
         contentFile: ai-mfa-verifications.sql
@@ -36,7 +36,7 @@ installScript ai-mfa-verifications (
 
 installScript ai-email-templates (
     execution {
-        sequence: 31
+        sequence: 60
     }
     script {
         contentFile: ai-email-templates.sql
@@ -45,7 +45,7 @@ installScript ai-email-templates (
 
 installScript ai-transports (
     execution {
-        sequence: 29
+        sequence: 45
     }
     script {
         contentFile: ai-transports.sql
@@ -54,7 +54,7 @@ installScript ai-transports (
 
 installScript ai-routing-pkg (
     execution {
-        sequence: 28
+        sequence: 130
     }
     script {
         contentFile: ai-routing-pkg.sql
@@ -63,7 +63,7 @@ installScript ai-routing-pkg (
 
 installScript ai-user-prefs (
     execution {
-        sequence: 24
+        sequence: 30
     }
     script {
         contentFile: ai-user-prefs.sql
@@ -72,7 +72,7 @@ installScript ai-user-prefs (
 
 installScript ai-login-util (
     execution {
-        sequence: 25
+        sequence: 120
     }
     script {
         contentFile: ai-login-util.sql
@@ -81,7 +81,7 @@ installScript ai-login-util (
 
 installScript ai-post-auth (
     execution {
-        sequence: 50
+        sequence: 140
     }
     script {
         contentFile: ai-post-auth.sql
@@ -90,7 +90,7 @@ installScript ai-post-auth (
 
 installScript ai-query-util-body (
     execution {
-        sequence: 20
+        sequence: 110
     }
     script {
         type: packageBody
@@ -100,7 +100,7 @@ installScript ai-query-util-body (
 
 installScript ai-query-util-spec (
     execution {
-        sequence: 10
+        sequence: 100
     }
     script {
         type: packageSpec
@@ -110,7 +110,7 @@ installScript ai-query-util-spec (
 
 installScript demo-user (
     execution {
-        sequence: 40
+        sequence: 200
     }
     script {
         contentFile: demo-user.sql
@@ -119,7 +119,7 @@ installScript demo-user (
 
 installScript lib-demo-data (
     execution {
-        sequence: 45
+        sequence: 210
     }
     script {
         contentFile: lib-demo-data.sql
@@ -128,7 +128,7 @@ installScript lib-demo-data (
 
 installScript query-log-table (
     execution {
-        sequence: 30
+        sequence: 10
     }
     script {
         contentFile: query-log-table.sql
@@ -137,7 +137,7 @@ installScript query-log-table (
 
 installScript ai-car-types (
     execution {
-        sequence: 21
+        sequence: 15
     }
     script {
         contentFile: ai-car-types.sql
@@ -146,7 +146,7 @@ installScript ai-car-types (
 
 installScript ai-helper-upgrades (
     execution {
-        sequence: 33
+        sequence: 50
     }
     script {
         contentFile: ai-helper-upgrades.sql
@@ -155,7 +155,7 @@ installScript ai-helper-upgrades (
 
 installScript ai-animals (
     execution {
-        sequence: 34
+        sequence: 65
     }
     script {
         contentFile: ai-animals.sql
@@ -164,7 +164,7 @@ installScript ai-animals (
 
 installScript ai-vehicles-cages (
     execution {
-        sequence: 22
+        sequence: 25
     }
     script {
         contentFile: ai-vehicles-cages.sql
@@ -173,7 +173,7 @@ installScript ai-vehicles-cages (
 
 installScript ai-transports-v2 (
     execution {
-        sequence: 35
+        sequence: 70
     }
     script {
         contentFile: ai-transports-v2.sql
