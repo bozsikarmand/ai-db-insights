@@ -2,6 +2,52 @@
 
 An Oracle APEX application that lets users ask questions about a database in plain language, and doubles as a security lab for authentication and data-protection features. It has 28 pages plus 4 login pages, and the whole application is kept as text (APEXlang split export) and edited outside the APEX Builder.
 
+## Quick start for reviewers
+
+Everything runs locally in containers: Oracle AI Database 26ai Free, ORDS
+and APEX 26.2. Requirements: Docker with Compose v2 (or Podman with
+`podman compose`), bash, about 20 GB free disk, 4 GB RAM and internet access
+for the first start. No Oracle account, SQLcl or Java is needed on the host.
+
+```bash
+git clone https://gitlab.com/bozsikarmand/ai-db-insights.git
+cd ai-db-insights
+./run.sh up        # first run: pulls images, downloads APEX 26.2 and installs it (about 15-25 min)
+./run.sh install   # LIB library, schemas, sample data, APEX workspace, app 104 (a few minutes)
+./run.sh test      # PL/SQL tests: Ask-the-Data guardrails and the LIB parts the app uses
+./run.sh demo      # prints the demo logins (and reloads missing sample data)
+```
+
+`make up install test demo` does the same. Then open
+http://localhost:8192/ords/r/central/ai-db-insights/ and sign in as
+`demo@ai-db-insights.dev` (admin role) or `viewer@ai-db-insights.dev`; the
+password is `DEMO_PASSWORD` in `.env`.
+
+- **Passwords** are generated into `.env` on the first run (template:
+  `.env.example`) and replace the `CHANGE_ME_BEFORE_INSTALL` placeholders of
+  the demo users at install time. App Builder:
+  http://localhost:8192/ords/apex, workspace `CENTRAL`, user
+  `CENTRAL_ADMIN`, password `APEX_ADMIN_PASSWORD`.
+- **MFA:** sign-in works without it; set it up on the *My MFA* page with any
+  TOTP app to try the second factor.
+- **LLM key (optional):** put a Groq key into `GROQ_API_KEY` in `.env` and
+  rerun `./run.sh install`. Without it, Ask the Data runs the deterministic
+  keyword fallback and the page says so.
+- **What the installer does:** the `LIB` package library is vendored in
+  [`db/lib/`](db/lib/README.md) (migrations as SYS, Java class for Argon2 via
+  `loadjava`, packages into `CENTRAL`); [`db/sample-datasets.sql`](db/sample-datasets.sql)
+  creates the retail and project demo tables with synthetic data; the app
+  import runs the supporting objects (app tables, demo users, ALTCHA key);
+  network ACLs are granted for api.groq.com, api.pwnedpasswords.com and
+  router.project-osrm.org.
+- **Ports** (127.0.0.1 only): database 1532 (`localhost:1532/FREEPDB1`), ORDS
+  8192; change them in `.env`. `./run.sh down` stops the containers,
+  `./run.sh clean` also deletes the volumes.
+- **Versions:** the APEXlang export needs APEX 26.2. The ORDS image does not
+  contain APEX, so the compose file downloads `apex_26.2_en.zip` from
+  oracle.com and ORDS installs it on its first start. The SQLcl in the ORDS
+  image (26.1) cannot import 26.2 APEXlang, so SQLcl 26.3 is downloaded too.
+
 ## Features
 
 ### Ask the Data – natural language to SQL, with guardrails
@@ -52,14 +98,18 @@ shared-components/              lists, LOVs, breadcrumbs, theme, static files
 workspace-components/           generative AI service + credential definitions (no secret values)
 supporting-objects/             install scripts (tables, packages, demo data) and deinstall script
 deployments/default.json        deployment settings
+db/lib/                         vendored LIB package library (auth, MFA, RBAC, logging)
+db/sample-datasets.sql          retail and project demo tables with synthetic data
+tests/run_tests.sql             PL/SQL tests (no utPLSQL needed)
+docker/, docker-compose.yml     local container stack; run.sh / Makefile drive it
 ```
 
-## Installation
+## Installation into an existing APEX instance
 
-1. Import the application into an APEX workspace. The supporting-object install scripts create the schema objects and the demo data.
-2. Create the web credential `credentials-for-groq` and enter your own API key for an OpenAI-compatible provider. No key is stored in this repository.
-3. Before installing, replace the `CHANGE_ME_BEFORE_INSTALL` placeholders in `supporting-objects/install-scripts/demo-user.sql` and `lib-demo-data.sql` (viewer account) with passwords of your choice. Sign in with that demo user, then set up MFA on the *My MFA* page.
-4. The ALTCHA HMAC key for the proof-of-work demo is generated randomly per installation (table `ai_app_secrets`, function `ai_app_secret`); the parsing schema needs `EXECUTE` on `DBMS_CRYPTO`. No key is stored in this repository.
+1. Install the LIB library from `db/lib/` (see its README) into the parsing schema, and run `db/sample-datasets.sql` there.
+2. Replace the `CHANGE_ME_BEFORE_INSTALL` placeholders in `supporting-objects/install-scripts/demo-user.sql` and `lib-demo-data.sql` with passwords of your choice, then import the application (`apex import` with SQLcl 26.3 or later). The supporting-object install scripts create the app tables and demo data.
+3. Optionally store your own key for an OpenAI-compatible provider in the web credential `credentials-for-groq` (value `Bearer <key>`). No key is stored in this repository.
+4. The ALTCHA HMAC key for the proof-of-work demo is generated randomly per installation (table `ai_app_secrets`, function `ai_app_secret`); the parsing schema needs `EXECUTE` on `DBMS_CRYPTO`.
 
 ## Status
 
