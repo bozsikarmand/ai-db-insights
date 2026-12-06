@@ -1,2 +1,4 @@
-.apex/
+.apex/*
+!.apex/apexlang.json
 *.log
+.env
