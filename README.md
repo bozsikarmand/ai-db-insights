@@ -1,6 +1,10 @@
+**English** · [Magyar](README.hu.md)
+
 # AI Database Insights
 
 An Oracle APEX application that lets users ask questions about a database in plain language, and doubles as a security lab for authentication and data-protection features. It has 28 pages plus 4 login pages, and the whole application is kept as text (APEXlang split export) and edited outside the APEX Builder.
+
+**Status:** personal portfolio project, developed since October 2026; there is no public live instance.
 
 ## Quick start for reviewers
 
@@ -10,11 +14,11 @@ and APEX 26.2. Requirements: Docker with Compose v2 (or Podman with
 for the first start. No Oracle account, SQLcl or Java is needed on the host.
 
 ```bash
-git clone https://gitlab.com/bozsikarmand/ai-db-insights.git
+git clone https://github.com/bozsikarmand/ai-db-insights.git
 cd ai-db-insights
 ./run.sh up        # first run: pulls images, downloads APEX 26.2 and installs it (about 15-25 min)
 ./run.sh install   # LIB library, schemas, sample data, APEX workspace, app 104 (a few minutes)
-./run.sh test      # PL/SQL tests: Ask-the-Data guardrails and the LIB parts the app uses
+./run.sh test      # 30 PL/SQL checks: Ask-the-Data guardrails and the LIB parts the app uses
 ./run.sh demo      # prints the demo logins (and reloads missing sample data)
 ```
 
@@ -42,7 +46,7 @@ password is `DEMO_PASSWORD` in `.env`.
   router.project-osrm.org.
 - **Ports** (127.0.0.1 only): database 1532 (`localhost:1532/FREEPDB1`), ORDS
   8192; change them in `.env`. `./run.sh down` stops the containers,
-  `./run.sh clean` also deletes the volumes.
+  `./run.sh clean` also deletes the volumes; `./run.sh status` and `./run.sh sql` show the state and open a SQLcl session.
 - **Versions:** the APEXlang export needs APEX 26.2. The ORDS image does not
   contain APEX, so the compose file downloads `apex_26.2_en.zip` from
   oracle.com and ORDS installs it on its first start. The SQLcl in the ORDS
@@ -111,6 +115,10 @@ docker/, docker-compose.yml     local container stack; run.sh / Makefile drive i
 3. Optionally store your own key for an OpenAI-compatible provider in the web credential `credentials-for-groq` (value `Bearer <key>`). No key is stored in this repository.
 4. The ALTCHA HMAC key for the proof-of-work demo is generated randomly per installation (table `ai_app_secrets`, function `ai_app_secret`); the parsing schema needs `EXECUTE` on `DBMS_CRYPTO`.
 
-## Status
+## Tests
 
-There is no public live instance. This is a personal portfolio project, built and maintained by Armand Viktor Bozsik. Development was AI-assisted (Claude Code), and every change was reviewed by hand.
+`tests/run_tests.sql` runs 30 checks with a small `ok()` helper, without utPLSQL: the intent guard, the safety, row-limit and parse checks of `ai_query_util`, the keyword fallback (one statement, at most 50 rows, HTML-escaped cells), Argon2 and HMAC-SHA256 in the LIB library, the demo users and that no schema object is invalid. `./run.sh test` runs it in the container stack. The repository has no CI configuration.
+
+## Licence and author
+
+The repository has no licence file. Built and maintained by Armand Viktor Bozsik. Development was AI-assisted (Claude Code), and every change was reviewed by hand.
