@@ -2,3 +2,6 @@
 !.apex/apexlang.json
 *.log
 .env
+
+# Local Claude Code notes
+CLAUDE.md
