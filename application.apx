@@ -1,6 +1,33 @@
 app AI-DB-INSIGHTS (
     name: AI Database Insights
 
+    appProcess set-language (
+        name: Set session language
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                begin
+                  -- English is the primary language, Hungarian the published
+                  -- translation (db/translations/hu.sql). The navigation bar
+                  -- links switch with the p_lang URL parameter; a new session
+                  -- takes the browser's language from its next page view on.
+                  if apex_util.get_session_lang is null then
+                    apex_util.set_session_lang(
+                      case when lower(owa_util.get_cgi_env('HTTP_ACCEPT_LANGUAGE')) like 'hu%'
+                           then 'hu' else 'en' end);
+                  end if;
+                exception
+                  when others then null;
+                end;
+                ```
+        }
+        execution {
+            sequence: 5
+            point: beforeHeader
+        }
+    )
+
     appProcess enforce-mfa (
         name: Enforce MFA verification
         type: executeCode
@@ -115,6 +142,10 @@ app AI-DB-INSIGHTS (
     }
     security {
         allowBotAccess: true
+    }
+    globalization {
+        primaryLanguage: en
+        languageDerivedFrom: session
     }
     runtime {
         allowFeedback: true

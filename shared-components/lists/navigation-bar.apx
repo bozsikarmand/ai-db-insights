@@ -1,6 +1,56 @@
 list navigation-bar (
     name: Navigation Bar
 
+    entry lang-hu (
+        label: Magyar
+        icon {
+            imageIconCssClasses: fa-language
+        }
+        layout {
+            sequence: 5
+        }
+        link {
+            target: {
+                type: url
+                url: f?p=&APP_ID.:&APP_PAGE_ID.:&APP_SESSION.&p_lang=hu
+            }
+        }
+        serverSideCondition {
+            type: functionBody
+            plsqlFunctionBody:
+                ```plsql
+                begin
+                  return nvl(apex_util.get_session_lang, 'en') <> 'hu';
+                end;
+                ```
+        }
+    )
+
+    entry lang-en (
+        label: English
+        icon {
+            imageIconCssClasses: fa-language
+        }
+        layout {
+            sequence: 5
+        }
+        link {
+            target: {
+                type: url
+                url: f?p=&APP_ID.:&APP_PAGE_ID.:&APP_SESSION.&p_lang=en
+            }
+        }
+        serverSideCondition {
+            type: functionBody
+            plsqlFunctionBody:
+                ```plsql
+                begin
+                  return apex_util.get_session_lang = 'hu';
+                end;
+                ```
+        }
+    )
+
     entry --- (
         label: ---
         layout {

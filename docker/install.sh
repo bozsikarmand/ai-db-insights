@@ -59,6 +59,9 @@ app)
   done
   $S central "exec dbms_utility.compile_schema(schema => user, compile_all => false)" >/dev/null
 
+  step "4b Hungarian translation (seed, translate, publish)"
+  $S central @db/translations/hu.sql
+
   step "5/6 Optional Groq key"
   $S central @docker/set_keys.sql "\"${GROQ_API_KEY:-}\""
 

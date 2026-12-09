@@ -31,6 +31,25 @@ page 9999 (
         }
     )
 
+    region language-switch (
+        name: Language
+        type: staticContent
+        layout {
+            sequence: 30
+            slot: contentBody
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+        source {
+            htmlCode:
+                ```html
+                <p style="text-align:center;margin:12px 0 0 0;font-size:13px;"><a href="f?p=&APP_ID.:&APP_PAGE_ID.:&APP_SESSION.&p_lang=en">English</a> &middot; <a href="f?p=&APP_ID.:&APP_PAGE_ID.:&APP_SESSION.&p_lang=hu">Magyar</a></p>
+                ```
+        }
+    )
+
     pageItem P9999_USERNAME (
         type: textField
         label {

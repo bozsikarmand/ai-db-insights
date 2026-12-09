@@ -6,6 +6,8 @@ Oracle APEX-alkalmazás, amelyben a felhasználók köznyelven kérdezhetnek egy
 
 **Állapot:** személyes portfólióprojekt, 2026 októbere óta fejlesztve; nyilvános élő példány nincs.
 
+**Nyelvek:** angol (elsődleges) és magyar, az APEX fordítási tárolóján keresztül. Váltani a navigációs sáv vagy a bejelentkezési űrlap alatti *Magyar* / *English* linkkel lehet; az új munkamenet a böngésző nyelvével indul. Korlát: az APEX beépített szövegei (például az interaktív riport eszköztára) angolok maradnak, mert a helyi környezet a csak angol APEX-csomagot telepíti; ugyanígy angolok maradnak az adatbázisból érkező szabad szöveges eredmények (generált válaszok, demóadatok).
+
 ## Gyorsindítás bírálóknak
 
 Minden helyben, konténerekben fut: Oracle AI Database 26ai Free, ORDS és
@@ -44,6 +46,8 @@ felhasználóként; a jelszó a `.env` fájl `DEMO_PASSWORD` értéke.
   [`db/sample-datasets.sql`](db/sample-datasets.sql) létrehozza a kiskereskedelmi
   és projekt demótáblákat szintetikus adatokkal; az alkalmazás importja futtatja a
   supporting objecteket (alkalmazástáblák, demófelhasználók, ALTCHA-kulcs); a
+  [`db/translations/hu.sql`](db/translations/hu.sql) feltölti és publikálja a
+  magyar fordítást (1041-es app); a
   hálózati ACL-ek az api.groq.com, az api.pwnedpasswords.com és a
   router.project-osrm.org címre kapnak engedélyt.
 - **Portok** (csak 127.0.0.1): adatbázis 1532 (`localhost:1532/FREEPDB1`),
@@ -108,6 +112,7 @@ supporting-objects/             telepítő szkriptek (táblák, csomagok, demóa
 deployments/default.json        telepítési beállítások
 db/lib/                         bemásolt LIB csomagkönyvtár (hitelesítés, MFA, RBAC, naplózás)
 db/sample-datasets.sql          kiskereskedelmi és projekt demótáblák szintetikus adatokkal
+db/translations/hu.sql          magyar fordítás: seed, kitöltés, publikálás (minden import után)
 tests/run_tests.sql             PL/SQL-tesztek (utPLSQL nélkül)
 docker/, docker-compose.yml     helyi konténeres környezet; a run.sh / Makefile vezérli
 ```
@@ -118,6 +123,7 @@ docker/, docker-compose.yml     helyi konténeres környezet; a run.sh / Makefil
 2. Cseréld le a `supporting-objects/install-scripts/demo-user.sql` és a `lib-demo-data.sql` `CHANGE_ME_BEFORE_INSTALL` helyőrzőit saját jelszavakra, majd importáld az alkalmazást (`apex import`, SQLcl 26.3 vagy újabb). A supporting objectek telepítő szkriptjei létrehozzák az alkalmazástáblákat és a demóadatokat.
 3. Igény szerint tárold egy OpenAI-kompatibilis szolgáltató saját kulcsát a `credentials-for-groq` webes hitelesítő adatban (érték: `Bearer <kulcs>`). Ebben a repóban nincs kulcs tárolva.
 4. A proof-of-work demó ALTCHA HMAC-kulcsa telepítésenként véletlenszerűen generálódik (`ai_app_secrets` tábla, `ai_app_secret` függvény); a parsing sémának `EXECUTE` jog kell a `DBMS_CRYPTO` csomagra.
+5. A magyar felülethez minden import után futtasd a parsing sémában a `db/translations/hu.sql` szkriptet. Ez a `hu` nyelvet az 1041-es alkalmazásazonosítóhoz rendeli (elsődleges azonosító × 10 + 1), feltölti a fordítási tárolót, kitölti és publikálja a lefordított alkalmazást. A teljes szövegek (címkék, címsorok, súgószövegek) pontos egyezéssel cserélődnek; a JavaScript-, PL/SQL- és SQL-forrásokban csak az idézett üzenetszövegek, így egy később megváltozott szöveg egyszerűen angol marad.
 
 ## Tesztek
 

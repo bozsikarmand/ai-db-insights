@@ -444,7 +444,7 @@ window.selectVariant = function(i) {
                   l_v := v('P24_PLAN');
                   if l_v is null then
                     return '<div style="margin:8px 0 0 0;padding:12px 16px;border-radius:6px;background-color:#f7f7f7;border:1px dashed #ccc;color:#666;font-size:13px;line-height:1.6;">'
-                      || 'No plan yet XYZ. Click the map to report an incident, pick a destination help point and an animal size, then press <strong>Plan route</strong>.</div>';
+                      || 'No plan yet. Click the map to report an incident, pick a destination help point and an animal size, then press <strong>Plan route</strong>.</div>';
                   end if;
                   if json_value(l_v, '$.error') is not null then
                     return '<div style="margin:8px 0 0 0;padding:10px 14px;border-radius:6px;background-color:#fff0f0;border:1px solid #f5c6c6;color:#a11212;font-size:13px;">'

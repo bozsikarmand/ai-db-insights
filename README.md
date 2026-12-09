@@ -6,6 +6,8 @@ An Oracle APEX application that lets users ask questions about a database in pla
 
 **Status:** personal portfolio project, developed since October 2026; there is no public live instance.
 
+**Languages:** English (primary) and Hungarian, through the APEX translation repository. Switch with the *Magyar* / *English* link in the navigation bar or under the sign-in form; a new session starts in the browser's language. Limitation: the built-in APEX texts (for example the interactive report toolbar) stay English, because the local stack installs the English-only APEX distribution, and so do the free-text results that come from the database (generated answers, demo data).
+
 ## Quick start for reviewers
 
 Everything runs locally in containers: Oracle AI Database 26ai Free, ORDS
@@ -42,6 +44,8 @@ password is `DEMO_PASSWORD` in `.env`.
   `loadjava`, packages into `CENTRAL`); [`db/sample-datasets.sql`](db/sample-datasets.sql)
   creates the retail and project demo tables with synthetic data; the app
   import runs the supporting objects (app tables, demo users, ALTCHA key);
+  [`db/translations/hu.sql`](db/translations/hu.sql) seeds, fills and publishes
+  the Hungarian translation (app 1041);
   network ACLs are granted for api.groq.com, api.pwnedpasswords.com and
   router.project-osrm.org.
 - **Ports** (127.0.0.1 only): database 1532 (`localhost:1532/FREEPDB1`), ORDS
@@ -104,6 +108,7 @@ supporting-objects/             install scripts (tables, packages, demo data) an
 deployments/default.json        deployment settings
 db/lib/                         vendored LIB package library (auth, MFA, RBAC, logging)
 db/sample-datasets.sql          retail and project demo tables with synthetic data
+db/translations/hu.sql          Hungarian translation: seed, fill and publish (run after each import)
 tests/run_tests.sql             PL/SQL tests (no utPLSQL needed)
 docker/, docker-compose.yml     local container stack; run.sh / Makefile drive it
 ```
@@ -114,6 +119,7 @@ docker/, docker-compose.yml     local container stack; run.sh / Makefile drive i
 2. Replace the `CHANGE_ME_BEFORE_INSTALL` placeholders in `supporting-objects/install-scripts/demo-user.sql` and `lib-demo-data.sql` with passwords of your choice, then import the application (`apex import` with SQLcl 26.3 or later). The supporting-object install scripts create the app tables and demo data.
 3. Optionally store your own key for an OpenAI-compatible provider in the web credential `credentials-for-groq` (value `Bearer <key>`). No key is stored in this repository.
 4. The ALTCHA HMAC key for the proof-of-work demo is generated randomly per installation (table `ai_app_secrets`, function `ai_app_secret`); the parsing schema needs `EXECUTE` on `DBMS_CRYPTO`.
+5. For the Hungarian UI run `db/translations/hu.sql` as the parsing schema after every import. It maps `hu` to app ID 1041 (primary ID × 10 + 1), seeds the repository, fills it and publishes the translated app. Whole strings (labels, headings, help texts) are matched exactly; in JavaScript, PL/SQL and SQL sources only the quoted message texts are replaced, so a string that changes later simply stays English.
 
 ## Tests
 
