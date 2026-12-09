@@ -189,3 +189,12 @@ installScript ai-app-secrets (
         contentFile: ai-app-secrets.sql
     }
 )
+
+installScript ai-altcha-used (
+    execution {
+        sequence: 6
+    }
+    script {
+        contentFile: ai-altcha-used.sql
+    }
+)

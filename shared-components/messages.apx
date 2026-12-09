@@ -1,0 +1,49 @@
+textMessage DEV_ARMANDS_ALTCHA.DONE (
+    message {
+        text: Ellenőrizve
+        language: hu
+    }
+)
+
+textMessage DEV_ARMANDS_ALTCHA.ERROR (
+    message {
+        text: Az ellenőrzés nem sikerült. Kattintson az újrapróbáláshoz.
+        language: hu
+    }
+)
+
+textMessage DEV_ARMANDS_ALTCHA.EXPIRED (
+    message {
+        text: Az ellenőrzés lejárt. Kérjük, ellenőrizze újra.
+        language: hu
+    }
+)
+
+textMessage DEV_ARMANDS_ALTCHA.IDLE (
+    message {
+        text: Nem vagyok robot
+        language: hu
+    }
+)
+
+textMessage DEV_ARMANDS_ALTCHA.INVALID (
+    message {
+        text: Az ellenőrzés sikertelen. Kérjük, ellenőrizze újra.
+        language: hu
+    }
+)
+
+textMessage DEV_ARMANDS_ALTCHA.REQUIRED (
+    message {
+        text: Kérjük, végezze el az ellenőrzést.
+        language: hu
+    }
+)
+
+textMessage DEV_ARMANDS_ALTCHA.WORKING (
+    message {
+        text: Ellenőrzés…
+        language: hu
+    }
+)
+

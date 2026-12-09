@@ -90,3 +90,11 @@ componentSetting (
     name: oracleCloudAppsBoss
 )
 
+
+componentSetting (
+    type: item
+    name: plugin/altchaProofOfWork
+    settings {
+        hmacSecretPlSqlExpression: ai_app_secret('ALTCHA_PLUGIN')
+    }
+)

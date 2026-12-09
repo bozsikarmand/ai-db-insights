@@ -80,6 +80,7 @@ Explore, Customers, Customer orders, Projects, Orders calendar and Smart filters
 - Recovery-code login
 - Password tools (incl. Argon2 hashing) and a strong-password generator with precise change-password diagnostics
 - Encryption demo (`DBMS_CRYPTO`), breach check and a proof-of-work demo
+- Proof-of-work CAPTCHA on the login page: the [apex-altcha-plugin](https://github.com/bozsikarmand/apex-altcha-plugin) item plug-in, with replay protection (table `altcha_used`, purged daily)
 - Access control, audit explorer and event log
 - Per-user profile, theme and MFA settings
 

@@ -84,6 +84,7 @@ Az Explore, Customers, Customer orders, Projects, Orders calendar és Smart filt
 - Bejelentkezés helyreállító kóddal
 - Jelszóeszközök (Argon2-hasheléssel együtt) és erősjelszó-generátor pontos jelszócsere-diagnosztikával
 - Titkosítási demó (`DBMS_CRYPTO`), kiszivárgott jelszavak ellenőrzése és proof-of-work demó
+- Proof-of-work CAPTCHA a bejelentkező oldalon: az [apex-altcha-plugin](https://github.com/bozsikarmand/apex-altcha-plugin) elem-plugin, replay-védelemmel (`altcha_used` tábla, naponta takarítva)
 - Hozzáférés-kezelés, audit-böngésző és eseménynapló
 - Felhasználónkénti profil-, téma- és MFA-beállítások
 

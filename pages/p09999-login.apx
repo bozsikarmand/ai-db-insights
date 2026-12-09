@@ -50,6 +50,22 @@ page 9999 (
         }
     )
 
+    pageItem P9999_ALTCHA (
+        type: plugin/altchaProofOfWork
+        label {
+            label: Verification
+            alignment: left
+        }
+        layout {
+            sequence: 25
+            region: @app-name
+            slot: regionBody
+        }
+        appearance {
+            template: @/hidden
+        }
+    )
+
     pageItem P9999_USERNAME (
         type: textField
         label {

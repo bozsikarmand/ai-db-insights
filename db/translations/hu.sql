@@ -207,6 +207,8 @@ begin
     q'~Megjelenített e-mail~');
   e(q'~Domain~',
     q'~Tartomány~');
+  e(q'~Verification~',
+    q'~Ellenőrzés~');
   e(q'~Email~',
     q'~E-mail~');
   e(q'~Email Log~',
