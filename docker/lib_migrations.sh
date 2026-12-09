@@ -15,7 +15,8 @@ end;
 /
 select 'APPLIED:' || name from system.lib_migrations;
 EOSQL
-)" | sed -n 's/^APPLIED://p')
+)" | tr -d '\r' | sed -n 's/^APPLIED:\([^[:space:]]*\).*/\1/p')
+# SQLcl pads the column to its width: keep only the name, or grep -x never matches
 esc() { local v="${1//\'/\'\'}"; printf '%s' "${v//&/\\&}"; }
 n=0
 for f in $(ls db/lib/migration/*.sql | sort -V); do
