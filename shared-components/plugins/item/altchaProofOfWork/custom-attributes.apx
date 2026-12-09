@@ -51,7 +51,7 @@ customAttribute max_number (
         value: 100000
     }
     help {
-        helpText: Upper bound of the number the browser searches for. The expected work is half of it: 100000 takes well under a second on a laptop, 1000000 a few seconds on a phone.
+        helpText: Upper bound of the number the browser searches for. The expected work is half of it: the default takes a few hundred milliseconds on a laptop; test on the slowest devices you support.
     }
 )
 
