@@ -24,6 +24,11 @@ cd ai-db-insights
 ./run.sh demo      # kiírja a demó belépési adatokat (és újratölti a hiányzó mintaadatokat)
 ```
 
+Az `install` közben a `loadjava` az `slf4j-api-1.7.36.jar` betöltésekor
+„Failures occurred during processing” üzenetet és `SubstituteLogger` sorokat ír ki. Ez
+várt viselkedés: a fel nem oldott naplózó osztályokat semmi nem használja, a `lib_crypto`
+VALID állapotú lesz, és a `./run.sh test` Argon2-ellenőrzései átmennek.
+
 A `make up install test demo` ugyanezt teszi. Ezután nyisd meg a
 http://localhost:8192/ords/r/central/ai-db-insights/ címet, és lépj be
 `demo@ai-db-insights.dev` (admin szerepkör) vagy `viewer@ai-db-insights.dev`

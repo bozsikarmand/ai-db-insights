@@ -24,6 +24,11 @@ cd ai-db-insights
 ./run.sh demo      # prints the demo logins (and reloads missing sample data)
 ```
 
+During `install`, `loadjava` prints "Failures occurred during processing" with
+`SubstituteLogger` lines for `slf4j-api-1.7.36.jar`. This is expected: the logging
+classes it cannot resolve are not used, `lib_crypto` compiles VALID, and the Argon2
+checks in `./run.sh test` pass.
+
 `make up install test demo` does the same. Then open
 http://localhost:8192/ords/r/central/ai-db-insights/ and sign in as
 `demo@ai-db-insights.dev` (admin role) or `viewer@ai-db-insights.dev`; the
